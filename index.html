@@ -1,0 +1,3611 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>蜂鸟众包 - v15融合版（v14功能 + v9 UI）</title>
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+<style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Segoe UI', Roboto, sans-serif;
+      background: #f5f5f5; overflow-x: hidden;
+    }
+    .phone-frame {
+      max-width: 375px; margin: 0 auto; background: #fff;
+      position: relative; height: 100vh; overflow: hidden;
+    }
+    .status-bar {
+      background: #000; color: #fff; padding: 8px 16px;
+      display: flex; justify-content: space-between; align-items: center;
+      height: 44px; position: relative; z-index: 100;
+    }
+    .status-left { display: flex; align-items: center; gap: 8px; }
+    .status-time { font-size: 14px; font-weight: 600; }
+    .status-right { display: flex; align-items: center; gap: 12px; }
+    .ai-assistant-icon {
+      width: 24px; height: 24px;
+      background: linear-gradient(135deg, #FF6B00, #FFA500);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px;
+    }
+    .notification-badge { position: relative; }
+    .badge-dot {
+      position: absolute; top: -2px; right: -2px;
+      width: 8px; height: 8px;
+      background: #FF3B30; border-radius: 50%;
+      border: 2px solid #000;
+    }
+    .map-container {
+      position: relative;
+      height: calc(100vh - 44px - 280px);
+      background: #e8f5e9;
+      overflow: hidden;
+    }
+    .map-bg {
+      width: 100%; height: 100%;
+      background-color: #F2F2F2;
+      background-image: 
+        linear-gradient(rgba(255,255,255,0.3) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.3) 1px, transparent 1px);
+      background-size: 50px 50px;
+      position: relative;
+      transition: all 0.5s ease;
+      overflow: hidden;
+    }
+    /* 模拟真实高德地图元素 */
+    .map-bg::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: 
+        radial-gradient(circle at 30% 40%, rgba(200,220,240,0.4) 0%, transparent 50%),
+        radial-gradient(circle at 70% 60%, rgba(220,200,180,0.3) 0%, transparent 40%);
+      pointer-events: none;
+    }
+    /* 导航进行中状态 - 深色模式 */
+    .map-bg.navigating {
+      background-color: #1a1a2e;
+      background-image: 
+        linear-gradient(rgba(255,255,255,0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.05) 1px, transparent 1px);
+    }
+    .map-bg.navigating::before {
+      background: 
+        radial-gradient(circle at 30% 40%, rgba(0,166,81,0.2) 0%, transparent 50%),
+        radial-gradient(circle at 70% 60%, rgba(33,150,243,0.15) 0%, transparent 40%);
+    }
+    .route-line {
+      position: absolute; top: 50%; left: 20%; right: 20%;
+      height: 4px; background: #00A651;
+      transform: translateY(-50%); border-radius: 2px;
+    }
+    .route-line.blue { background: #2196F3; }
+    .route-line::before {
+      content: ''; position: absolute; left: -8px; top: -6px;
+      width: 16px; height: 16px; background: #FF6B00;
+      border-radius: 50%; border: 3px solid #fff;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    }
+    .route-line::after {
+      content: ''; position: absolute; right: -8px; top: -6px;
+      width: 16px; height: 16px; background: #00A651;
+      border-radius: 50%; border: 3px solid #fff;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    }
+    .location-marker {
+      position: absolute; bottom: 20px; left: 50%;
+      transform: translateX(-50%);
+      width: 48px; height: 48px;
+      background: #FF6B00;
+      border-radius: 50% 50% 50% 0;
+      transform: translateX(-50%) rotate(-45deg);
+      border: 3px solid #fff;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .location-marker .material-icons {
+      color: #fff; font-size: 24px; transform: rotate(45deg);
+    }
+    /* 导航进行中顶部信息栏 */
+    .nav-header {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      background: rgba(0, 0, 0, 0.85);
+      backdrop-filter: blur(10px);
+      padding: 12px 16px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 60;
+      animation: slideDown 0.4s ease-out;
+    }
+    .nav-header.show {
+      display: flex;
+    }
+    @keyframes slideDown {
+      from { transform: translateY(-100%); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .nav-info {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .nav-distance {
+      font-size: 24px;
+      font-weight: 700;
+      color: #fff;
+    }
+    .nav-time {
+      font-size: 14px;
+      color: rgba(255, 255, 255, 0.8);
+    }
+    .nav-turn-hint {
+      position: absolute;
+      right: 16px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: rgba(33, 150, 243, 0.9);
+      padding: 8px 12px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      animation: pulse 2s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.7; }
+    }
+    .nav-turn-hint .material-icons {
+      color: #fff;
+      font-size: 20px;
+    }
+    .nav-turn-text {
+      color: #fff;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .bottom-card {
+      position: absolute; bottom: 180px; left: 16px; right: 16px;
+      background: #fff; border-radius: 16px; padding: 16px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.12); z-index: 50;
+    }
+    /* 卡片顶部通知条 */
+    .card-notification {
+      background: linear-gradient(135deg, #FFF3E0, #FFE0B2);
+      border-left: 4px solid #FF6B00;
+      padding: 12px;
+      margin-bottom: 12px;
+      border-radius: 8px;
+      display: none;
+      align-items: center;
+      gap: 12px;
+      animation: slideDown 0.4s ease-out;
+      box-shadow: 0 2px 8px rgba(255, 107, 0, 0.15);
+    }
+    @keyframes slideDown {
+      from { opacity: 0; transform: translateY(-10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .card-notif-icon {
+      width: 36px;
+      height: 36px;
+      background: #FF6B00;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .card-notif-icon .material-icons {
+      color: #fff;
+      font-size: 20px;
+    }
+    .card-notif-content {
+      flex: 1;
+    }
+    .card-notif-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: #000;
+      margin-bottom: 2px;
+    }
+    .card-notif-desc {
+      font-size: 12px;
+      color: #666;
+    }
+    .card-notif-close {
+      width: 28px;
+      height: 28px;
+      background: rgba(0,0,0,0.05);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      flex-shrink: 0;
+    }
+    .card-notif-close:hover {
+      background: rgba(0,0,0,0.1);
+    }
+    .card-notif-close .material-icons {
+      color: #666;
+      font-size: 18px;
+    }
+    /* 演示按钮 - 固定在地图右上角空白区域 */
+    .demo-dispatch-btn {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      background: #FF6B00;
+      color: #fff;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      box-shadow: 0 4px 12px rgba(255,107,0,0.4);
+      z-index: 55;
+      transition: all 0.2s;
+      backdrop-filter: blur(10px);
+    }
+    .demo-dispatch-btn:hover {
+      background: #E55A00;
+      transform: scale(1.05);
+      box-shadow: 0 6px 16px rgba(255,107,0,0.5);
+    }
+    .demo-dispatch-btn:active {
+      transform: scale(0.95);
+    }
+    .demo-dispatch-btn .material-icons {
+      font-size: 18px;
+    }
+    .card-title {
+      font-size: 16px; font-weight: 600; color: #000;
+      line-height: 1.5; margin-bottom: 12px;
+    }
+    .info-item {
+      margin-bottom: 8px;
+      font-size: 14px; color: #333;
+      line-height: 1.5;
+    }
+    .info-item.clock::before {
+      content: '⏰ ';
+      color: #FF6B00;
+    }
+    .action-button {
+      width: 100%; height: 48px;
+      background: #FF6B00; border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      margin-top: 12px; cursor: pointer;
+      transition: all 0.1s;
+    }
+    .action-button:active { transform: scale(0.95); }
+    .action-button span {
+      color: #fff; font-size: 16px; font-weight: 600;
+    }
+    .action-button .material-icons {
+      color: #fff; margin-right: 8px; font-size: 20px;
+    }
+    .action-button.green { background: #00A651; }
+    .parking-guide { margin-bottom: 12px; }
+    .tab-bar {
+      display: flex; gap: 8px; margin-bottom: 12px;
+      overflow-x: auto;
+    }
+    .tab-item {
+      padding: 6px 12px;
+      background: #f5f5f5;
+      border-radius: 16px;
+      font-size: 13px;
+      color: #666;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .tab-item.active {
+      background: #FFF5E6;
+      color: #FF6B00;
+      font-weight: 600;
+    }
+    .parking-photo {
+      width: 100%;
+      height: 160px;
+      background: linear-gradient(135deg, #e0e0e0, #f5f5f5);
+      border-radius: 12px;
+      margin-bottom: 8px;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .parking-photo::before {
+      content: '';
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      right: 20px;
+      bottom: 20px;
+      border: 3px dashed #FF3B30;
+      border-radius: 8px;
+    }
+    .parking-photo-text {
+      position: absolute;
+      bottom: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0,0,0,0.6);
+      color: #fff;
+      padding: 4px 12px;
+      border-radius: 12px;
+      font-size: 12px;
+    }
+    .doubt-btn {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      padding: 4px 10px;
+      background: rgba(255,255,255,0.9);
+      border-radius: 12px;
+      font-size: 12px;
+      color: #FF6B00;
+      cursor: pointer;
+    }
+    .parking-desc {
+      font-size: 13px;
+      color: #666;
+      margin-bottom: 8px;
+    }
+    .bottom-actions {
+      position: absolute; bottom: 0; left: 0; right: 0;
+      background: #fff; padding: 12px 16px;
+      box-shadow: 0 -2px 8px rgba(0,0,0,0.08);
+      z-index: 60;
+    }
+    .quick-buttons {
+      display: flex; justify-content: space-around;
+      margin-bottom: 12px;
+    }
+    .quick-btn {
+      display: flex; flex-direction: column;
+      align-items: center; gap: 4px; cursor: pointer;
+    }
+    .quick-btn-icon {
+      width: 40px; height: 40px;
+      background: #f5f5f5; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .quick-btn-icon .material-icons { color: #666; font-size: 20px; }
+    .quick-btn-text { font-size: 11px; color: #666; }
+    /* 新版语音输入区 - 默认语音优先 + 长按即录 */
+    .voice-input-area {
+      position: relative;
+      background: #f5f5f5;
+      border-radius: 24px;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      transition: all 0.2s;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+    .voice-input-area.recording {
+      background: linear-gradient(135deg, #FF6B00, #FFA500);
+      box-shadow: 0 4px 16px rgba(255,107,0,0.3);
+    }
+    /* 语音唤醒监听状态 */
+    .voice-input-area.listening {
+      background: linear-gradient(135deg, #E8F5E9, #C8E6C9);
+      box-shadow: 0 4px 16px rgba(0,166,81,0.2);
+    }
+    .voice-input-area.listening .mode-toggle .material-icons {
+      color: #00A651;
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.2); opacity: 0.7; }
+    }
+    
+    /* ========== v16 增强唤醒动效 ========== */
+    
+    /* 1. 声波扩散圆环容器 */
+    .voice-wake-rings {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 120px;
+      height: 120px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      z-index: 0;
+    }
+    .voice-input-area.listening .voice-wake-rings {
+      opacity: 1;
+    }
+    
+    /* 三层扩散圆环 */
+    .wake-ring {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 40px;
+      height: 40px;
+      border: 2px solid rgba(0, 166, 81, 0.6);
+      border-radius: 50%;
+      opacity: 0;
+    }
+    .voice-input-area.listening .wake-ring:nth-child(1) {
+      animation: ringExpand 2s ease-out infinite;
+      animation-delay: 0s;
+    }
+    .voice-input-area.listening .wake-ring:nth-child(2) {
+      animation: ringExpand 2s ease-out infinite;
+      animation-delay: 0.4s;
+    }
+    .voice-input-area.listening .wake-ring:nth-child(3) {
+      animation: ringExpand 2s ease-out infinite;
+      animation-delay: 0.8s;
+    }
+    @keyframes ringExpand {
+      0% {
+        width: 40px;
+        height: 40px;
+        opacity: 0.8;
+        border-width: 2px;
+      }
+      100% {
+        width: 120px;
+        height: 120px;
+        opacity: 0;
+        border-width: 1px;
+      }
+    }
+    
+    /* 2. 麦克风图标增强跳动 */
+    .voice-input-area.listening .mode-toggle .material-icons {
+      animation: micBounce 1s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+    }
+    @keyframes micBounce {
+      0%, 100% { 
+        transform: scale(1) rotate(0deg); 
+      }
+      25% { 
+        transform: scale(1.15) rotate(-5deg); 
+      }
+      50% { 
+        transform: scale(1.25) rotate(0deg); 
+      }
+      75% { 
+        transform: scale(1.15) rotate(5deg); 
+      }
+    }
+    
+    /* 3. 背景脉冲呼吸增强 */
+    .voice-input-area.listening {
+      animation: bgPulse 2s ease-in-out infinite;
+    }
+    @keyframes bgPulse {
+      0%, 100% {
+        box-shadow: 0 4px 16px rgba(0,166,81,0.2);
+      }
+      50% {
+        box-shadow: 0 6px 24px rgba(0,166,81,0.35);
+      }
+    }
+    
+    /* 4. 文字提示闪烁发光 */
+    .voice-input-area.listening .listening-hint {
+      animation: textGlow 1.5s ease-in-out infinite;
+    }
+    @keyframes textGlow {
+      0%, 100% {
+        opacity: 1;
+        text-shadow: 0 0 8px rgba(0, 166, 81, 0.4);
+      }
+      50% {
+        opacity: 0.7;
+        text-shadow: 0 0 12px rgba(0, 166, 81, 0.6);
+      }
+    }
+    
+    /* 5. 录音状态光晕增强 */
+    .voice-input-area.recording {
+      animation: recordGlow 1.5s ease-in-out infinite;
+    }
+    @keyframes recordGlow {
+      0%, 100% {
+        box-shadow: 0 4px 20px rgba(255,107,0,0.3);
+      }
+      50% {
+        box-shadow: 0 6px 28px rgba(255,107,0,0.45);
+      }
+    }
+    
+    /* 6. 声波条增强（发光+振幅增大） */
+    .voice-input-area.recording .wave-bar {
+      box-shadow: 0 0 4px rgba(255, 255, 255, 0.6);
+      animation: waveEnhanced 0.8s ease-in-out infinite;
+    }
+    @keyframes waveEnhanced {
+      0%, 100% { 
+        transform: scaleY(0.5); 
+        opacity: 0.6;
+        box-shadow: 0 0 4px rgba(255, 255, 255, 0.6);
+      }
+      50% { 
+        transform: scaleY(1.2); 
+        opacity: 1;
+        box-shadow: 0 0 12px rgba(255, 255, 255, 0.9);
+      }
+    }
+    
+    /* 7. 取消提示滑入动画 */
+    .cancel-hint {
+      position: absolute;
+      left: -80px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: rgba(255,59,48,0.9);
+      color: #fff;
+      padding: 6px 12px;
+      border-radius: 16px;
+      font-size: 12px;
+      font-weight: 600;
+      opacity: 0;
+      transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+      pointer-events: none;
+      box-shadow: 0 2px 8px rgba(255,59,48,0.3);
+    }
+    .voice-input-area.recording.show-cancel .cancel-hint {
+      opacity: 1;
+      left: -90px;
+    }
+    
+    /* 8. 模式切换按钮悬停涟漪 */
+    .mode-toggle {
+      position: relative;
+      overflow: hidden;
+    }
+    .mode-toggle::before {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 0;
+      height: 0;
+      background: rgba(0,0,0,0.1);
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      transition: width 0.4s ease, height 0.4s ease;
+    }
+    .mode-toggle:hover::before {
+      width: 100%;
+      height: 100%;
+    }
+    
+    /* 9. 发送按钮持续脉冲 */
+    .text-send-btn {
+      animation: sendPulse 2s ease-in-out infinite;
+    }
+    @keyframes sendPulse {
+      0%, 100% {
+        box-shadow: 0 2px 8px rgba(0, 166, 81, 0.3);
+      }
+      50% {
+        box-shadow: 0 4px 16px rgba(0, 166, 81, 0.5);
+      }
+    }
+    
+    /* 10. 提示文字渐显动画 */
+    .voice-hint {
+      animation: hintFadeIn 0.5s ease-out;
+    }
+    @keyframes hintFadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(5px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    
+    .listening-hint {
+      display: none;
+      font-size: 14px;
+      color: #00A651;
+      font-weight: 500;
+    }
+    .voice-input-area.listening .voice-hint {
+      display: none;
+    }
+    .voice-input-area.listening .listening-hint {
+      display: block;
+    }
+    .voice-input-area.text-mode {
+      background: #fff;
+      border: 2px solid #e0e0e0;
+    }
+    .mode-toggle {
+      width: 36px;
+      height: 36px;
+      background: transparent;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      flex-shrink: 0;
+    }
+    .mode-toggle:hover {
+      background: rgba(0,0,0,0.05);
+    }
+    .mode-toggle .material-icons {
+      color: #666;
+      font-size: 22px;
+    }
+    .voice-main-area {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 40px;
+      cursor: pointer;
+      position: relative;
+    }
+    .voice-hint {
+      font-size: 15px;
+      color: #666;
+      font-weight: 500;
+      transition: all 0.2s;
+    }
+    .voice-input-area.recording .voice-hint {
+      color: #fff;
+      font-weight: 600;
+    }
+    /* 声波动画容器 */
+    .waveform-container {
+      display: none;
+      align-items: center;
+      gap: 3px;
+      height: 30px;
+    }
+    .voice-input-area.recording .waveform-container {
+      display: flex;
+    }
+    .voice-input-area.recording .voice-hint {
+      display: none;
+    }
+    .wave-bar {
+      width: 4px;
+      background: #fff;
+      border-radius: 2px;
+      animation: wave 0.8s ease-in-out infinite;
+    }
+    .wave-bar:nth-child(1) { height: 10px; animation-delay: 0s; }
+    .wave-bar:nth-child(2) { height: 20px; animation-delay: 0.1s; }
+    .wave-bar:nth-child(3) { height: 15px; animation-delay: 0.2s; }
+    .wave-bar:nth-child(4) { height: 25px; animation-delay: 0.3s; }
+    .wave-bar:nth-child(5) { height: 12px; animation-delay: 0.4s; }
+    @keyframes wave {
+      0%, 100% { transform: scaleY(0.5); opacity: 0.6; }
+      50% { transform: scaleY(1); opacity: 1; }
+    }
+    /* 文本输入模式 */
+    .text-input-field {
+      display: none;
+      flex: 1;
+      border: none;
+      outline: none;
+      font-size: 15px;
+      color: #333;
+      background: transparent;
+    }
+    .voice-input-area.text-mode .text-input-field {
+      display: block;
+    }
+    .voice-input-area.text-mode .voice-main-area {
+      display: none;
+    }
+    .text-send-btn {
+      display: none;
+      width: 36px;
+      height: 36px;
+      background: #00A651;
+      border-radius: 50%;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all 0.2s;
+    }
+    .text-send-btn:active {
+      transform: scale(0.9);
+    }
+    .text-send-btn .material-icons {
+      color: #fff;
+      font-size: 20px;
+    }
+    .voice-input-area.text-mode .text-send-btn {
+      display: flex;
+    }
+    .voice-input-area.text-mode .mode-toggle .material-icons {
+      color: #FF6B00;
+    }
+    /* 取消录音提示 */
+    .cancel-hint {
+      position: absolute;
+      left: -80px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: rgba(255,59,48,0.9);
+      color: #fff;
+      padding: 6px 12px;
+      border-radius: 16px;
+      font-size: 12px;
+      font-weight: 600;
+      opacity: 0;
+      transition: opacity 0.2s;
+      pointer-events: none;
+    }
+    .voice-input-area.recording.show-cancel .cancel-hint {
+      opacity: 1;
+    }
+    /* 任务卡片顶部提醒条 - 嵌入式设计 */
+    .card-notification {
+      background: linear-gradient(135deg, #FFF5E6, #FFF9F0);
+      border-left: 4px solid #FF6B00;
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      animation: fadeInSlide 0.4s ease-out;
+    }
+    @keyframes fadeInSlide {
+      from { opacity: 0; transform: translateY(-10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .card-notif-icon {
+      width: 32px;
+      height: 32px;
+      background: #FF6B00;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .card-notif-icon .material-icons {
+      color: #fff;
+      font-size: 18px;
+    }
+    .card-notif-content {
+      flex: 1;
+    }
+    .card-notif-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: #FF6B00;
+      margin-bottom: 2px;
+    }
+    .card-notif-desc {
+      font-size: 11px;
+      color: #666;
+    }
+    .card-notif-close {
+      width: 20px;
+      height: 20px;
+      background: rgba(0,0,0,0.08);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all 0.2s;
+    }
+    .card-notif-close:active {
+      background: rgba(0,0,0,0.15);
+      transform: scale(0.9);
+    }
+    .card-notif-close .material-icons {
+      font-size: 14px;
+      color: #666;
+    }
+    /* 隐藏底部悬浮通知条（已改为卡片内嵌） */
+    .notification-bar {
+      display: none;
+    }
+    /* 场景切换器容器 */
+    .scene-switcher-wrapper {
+      position: fixed;
+      top: 60px;
+      left: 16px;
+      z-index: 300;
+    }
+    /* 折叠/展开按钮 */
+    .scene-toggle-btn {
+      width: 40px;
+      height: 40px;
+      background: linear-gradient(135deg, #FF6B00 0%, #FF8C42 100%);
+      border: none;
+      border-radius: 50%;
+      color: #fff;
+      font-size: 20px;
+      cursor: pointer;
+      box-shadow: 0 2px 12px rgba(255, 107, 0, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      position: relative;
+      z-index: 301;
+    }
+    .scene-toggle-btn:hover {
+      transform: scale(1.1);
+      box-shadow: 0 4px 16px rgba(255, 107, 0, 0.5);
+    }
+    .scene-toggle-btn:active {
+      transform: scale(0.95);
+    }
+    .scene-toggle-btn .material-icons {
+      font-size: 20px;
+      transition: transform 0.3s ease;
+    }
+    .scene-toggle-btn.expanded .material-icons {
+      transform: rotate(180deg);
+    }
+    /* 场景切换器面板 */
+    .scene-switcher {
+      background: #fff;
+      border-radius: 12px;
+      padding: 12px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+      margin-top: 8px;
+      max-height: 0;
+      overflow: hidden;
+      opacity: 0;
+      transform: translateY(-10px) scale(0.95);
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      min-width: 160px;
+    }
+    .scene-switcher.expanded {
+      max-height: 400px;
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      overflow-y: auto;
+    }
+    .scene-btn {
+      display: block;
+      padding: 10px 14px;
+      margin-bottom: 6px;
+      background: #f5f5f5;
+      border: none;
+      border-radius: 8px;
+      font-size: 13px;
+      color: #333;
+      cursor: pointer;
+      white-space: nowrap;
+      text-align: left;
+      transition: all 0.2s ease;
+      width: 100%;
+    }
+    .scene-btn:hover {
+      background: #e8e8e8;
+      transform: translateX(2px);
+    }
+    .scene-btn.active {
+      background: linear-gradient(135deg, #FF6B00 0%, #FF8C42 100%);
+      color: #fff;
+      font-weight: 600;
+      box-shadow: 0 2px 8px rgba(255, 107, 0, 0.3);
+    }
+    .scene-btn:last-child {
+      margin-bottom: 0;
+    }
+    /* 二级页面模态框 */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.5);
+      z-index: 200;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      animation: fadeIn 0.3s ease-out;
+    }
+    .modal-overlay.show {
+      display: flex;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    .modal-content {
+      width: 100%;
+      max-width: 375px;
+      background: #fff;
+      border-radius: 16px 16px 0 0;
+      max-height: 80vh;
+      overflow-y: auto;
+      animation: slideUp 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    @keyframes slideUp {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+    .modal-header {
+      padding: 16px;
+      border-bottom: 1px solid #f0f0f0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      background: #fff;
+      z-index: 10;
+    }
+    .modal-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: #000;
+    }
+    .modal-close {
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      border-radius: 50%;
+      transition: background 0.2s;
+    }
+    .modal-close:hover {
+      background: #f5f5f5;
+    }
+    .modal-body {
+      padding: 16px;
+    }
+    /* 联系弹窗样式 */
+    .contact-list {
+      list-style: none;
+    }
+    .contact-item {
+      display: flex;
+      align-items: center;
+      padding: 12px 0;
+      border-bottom: 1px solid #f0f0f0;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .contact-item:hover {
+      background: #f9f9f9;
+    }
+    .contact-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-right: 12px;
+    }
+    .contact-icon.customer {
+      background: #E3F2FD;
+    }
+    .contact-icon.merchant {
+      background: #FFF3E0;
+    }
+    .contact-icon .material-icons {
+      font-size: 20px;
+    }
+    .contact-info {
+      flex: 1;
+    }
+    .contact-name {
+      font-size: 14px;
+      font-weight: 600;
+      color: #000;
+      margin-bottom: 2px;
+    }
+    .contact-desc {
+      font-size: 12px;
+      color: #999;
+    }
+    .contact-action {
+      padding: 8px 16px;
+      background: #FF6B00;
+      color: #fff;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    /* 异常列表页样式 */
+    .exception-list {
+      list-style: none;
+    }
+    .exception-item {
+      padding: 12px;
+      margin-bottom: 8px;
+      background: #f9f9f9;
+      border-radius: 8px;
+      border-left: 4px solid #FF6B00;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .exception-item:hover {
+      background: #f0f0f0;
+      transform: translateX(4px);
+    }
+    .exception-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: #000;
+      margin-bottom: 4px;
+    }
+    .exception-desc {
+      font-size: 12px;
+      color: #666;
+    }
+    /* 跑单中心样式 */
+    .run-center-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .stat-card {
+      background: linear-gradient(135deg, #FFF5E6, #FFF9F0);
+      border-radius: 8px;
+      padding: 12px;
+      text-align: center;
+    }
+    .stat-value {
+      font-size: 24px;
+      font-weight: 700;
+      color: #FF6B00;
+      margin-bottom: 4px;
+    }
+    .stat-label {
+      font-size: 12px;
+      color: #666;
+    }
+    .task-list {
+      list-style: none;
+    }
+    .task-item {
+      padding: 12px;
+      margin-bottom: 8px;
+      background: #fff;
+      border: 1px solid #e0e0e0;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .task-item:hover {
+      border-color: #FF6B00;
+      box-shadow: 0 2px 8px rgba(255, 107, 0, 0.1);
+    }
+    .task-status {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .task-status.delivering {
+      background: #E3F2FD;
+      color: #2196F3;
+    }
+    .task-status.pending {
+      background: #FFF3E0;
+      color: #FF6B00;
+    }
+    .task-address {
+      font-size: 13px;
+      color: #333;
+      margin-bottom: 4px;
+    }
+    .task-time {
+      font-size: 12px;
+      color: #999;
+    }
+    /* 订单详情页样式 */
+    .order-detail-section {
+      margin-bottom: 16px;
+    }
+    .section-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: #000;
+      margin-bottom: 8px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #f0f0f0;
+    }
+    .detail-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 0;
+      font-size: 13px;
+    }
+    .detail-label {
+      color: #666;
+    }
+    .detail-value {
+      color: #000;
+      font-weight: 500;
+    }
+    .privacy-hint {
+      background: #FFF3E0;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      color: #FF6B00;
+      margin-top: 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .privacy-hint .material-icons {
+      font-size: 16px;
+    }
+    .scene { display: none; }
+    
+    /* 拍照页面样式 */
+    .camera-page {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: #000;
+      z-index: 1000;
+      display: none;
+      flex-direction: column;
+    }
+    .camera-page.active {
+      display: flex;
+    }
+    /* 相机取景框 */
+    .camera-viewfinder {
+      flex: 1;
+      position: relative;
+      background: linear-gradient(135deg, #2a2a2a, #1a1a1a);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .camera-viewfinder::before {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 280px;
+      height: 280px;
+      border: 3px solid rgba(255, 255, 255, 0.8);
+      border-radius: 12px;
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.5);
+    }
+    .camera-viewfinder::after {
+      content: '将货品放入框内';
+      position: absolute;
+      top: calc(50% + 160px);
+      left: 50%;
+      transform: translateX(-50%);
+      color: rgba(255, 255, 255, 0.7);
+      font-size: 14px;
+    }
+    /* 右上角功能按钮 */
+    .camera-top-actions {
+      position: absolute;
+      top: 60px;
+      right: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      z-index: 10;
+    }
+    .camera-action-btn {
+      width: 40px;
+      height: 40px;
+      background: rgba(255, 255, 255, 0.2);
+      backdrop-filter: blur(10px);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      cursor: pointer;
+    }
+    .camera-action-btn .material-icons {
+      font-size: 20px;
+    }
+    /* 底部黑色操作区 */
+    .camera-bottom-area {
+      background: #000;
+      padding: 20px 16px 40px;
+      color: #fff;
+    }
+    .camera-title {\n      font-size: 18px;\n      font-weight: 600;\n      margin-bottom: 4px;\n    }\n    .camera-desc {\n      font-size: 13px;\n      color: rgba(255, 255, 255, 0.6);\n      margin-bottom: 16px;\n    }\n    /* 必拍项提示卡片 */\n    .camera-required-card {\n      background: rgba(255, 255, 255, 0.1);\n      border-radius: 12px;\n      padding: 12px;\n      display: flex;\n      align-items: center;\n      gap: 12px;\n      margin-bottom: 20px;\n    }\n    .required-badge {\n      background: #FF6B00;\n      color: #fff;\n      padding: 4px 8px;\n      border-radius: 4px;\n      font-size: 12px;\n      font-weight: 600;\n      white-space: nowrap;\n    }\n    .required-info {\n      flex: 1;\n    }\n    .required-count {\n      font-size: 14px;\n      font-weight: 500;\n      margin-bottom: 2px;\n    }\n    .required-label {\n      font-size: 12px;\n      color: rgba(255, 255, 255, 0.6);\n    }\n    .required-example {\n      width: 48px;\n      height: 48px;\n      background: rgba(255, 255, 255, 0.15);\n      border-radius: 8px;\n      display: flex;\n      align-items: center;\n      justify-content: center;\n      font-size: 24px;\n    }\n    /* 拍照控制区 */\n    .camera-controls {\n      display: flex;\n      align-items: center;\n      justify-content: space-between;\n      padding: 0 20px;\n    }\n    .camera-shutter {\n      width: 72px;\n      height: 72px;\n      background: #fff;\n      border-radius: 50%;\n      border: 4px solid rgba(255, 255, 255, 0.3);\n      cursor: pointer;\n      transition: all 0.2s;\n    }\n    .camera-shutter:active {\n      transform: scale(0.95);\n      background: #e0e0e0;\n    }\n    .camera-confirm {\n      width: 56px;\n      height: 56px;\n      background: #00A651;\n      border-radius: 50%;\n      display: flex;\n      align-items: center;\n      justify-content: center;\n      cursor: pointer;\n    }\n    .camera-confirm .material-icons {\n      font-size: 32px;\n      color: #fff;\n    }\n    .camera-placeholder {\n      width: 56px;\n    }
+    .scene.active { display: block; }
+    .control-panel {
+      position: fixed;
+      bottom: 290px;
+      right: 16px;
+      z-index: 250;
+    }
+    .control-btn {
+      padding: 8px 16px;
+      background: #FF6B00;
+      color: #fff;
+      border: none;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(255,107,0,0.3);
+      margin-bottom: 8px;
+    }
+    .control-btn:active { transform: scale(0.95); }
+    
+    /* 全局派单提示条样式 */
+    .dispatch-notification {
+      position: fixed;
+      bottom: 180px;
+      left: 16px;
+      right: 16px;
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+      padding: 16px;
+      display: none;
+      align-items: center;
+      gap: 12px;
+      z-index: 300;
+      transform: translateY(100px);
+      opacity: 0;
+      transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .dispatch-notification.show {
+      transform: translateY(0);
+      opacity: 1;
+    }
+    .dispatch-notif-icon {
+      width: 40px;
+      height: 40px;
+      background: linear-gradient(135deg, #FF6B00, #FFA500);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      flex-shrink: 0;
+    }
+    .dispatch-notif-icon .material-icons {
+      font-size: 20px;
+    }
+    .dispatch-notif-content {
+      flex: 1;
+    }
+    .dispatch-notif-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: #000;
+      margin-bottom: 2px;
+    }
+    .dispatch-notif-desc {
+      font-size: 13px;
+      color: #666;
+    }
+    .dispatch-notif-close {
+      width: 32px;
+      height: 32px;
+      background: #f5f5f5;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .dispatch-notif-close .material-icons {
+      font-size: 18px;
+      color: #666;
+    }
+    
+    /* ========== 拍照页面样式 ========== */
+    .camera-page {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: #000;
+      z-index: 1000;
+      display: none;
+      flex-direction: column;
+    }
+    .camera-page.active {
+      display: flex;
+    }
+    .camera-viewfinder {
+      flex: 1;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+      position: relative;
+      overflow: hidden;
+    }
+    .camera-viewfinder::before {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 280px;
+      height: 280px;
+      border: 2px dashed rgba(255, 255, 255, 0.5);
+      border-radius: 12px;
+    }
+    .camera-top-actions {
+      position: absolute;
+      top: 60px;
+      left: 0;
+      right: 0;
+      display: flex;
+      justify-content: space-between;
+      padding: 0 20px;
+      z-index: 10;
+    }
+    .camera-action-btn {
+      width: 44px;
+      height: 44px;
+      background: rgba(0, 0, 0, 0.5);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .camera-action-btn:active {
+      background: rgba(0, 0, 0, 0.7);
+      transform: scale(0.95);
+    }
+    .camera-action-btn .material-icons {
+      font-size: 24px;
+    }
+    .camera-bottom-area {
+      background: #000;
+      padding: 20px;
+      padding-bottom: 40px;
+    }
+    .camera-title {
+      color: #fff;
+      font-size: 18px;
+      font-weight: 600;
+      margin-bottom: 8px;
+      text-align: center;
+    }
+    .camera-desc {
+      color: rgba(255, 255, 255, 0.7);
+      font-size: 14px;
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    .camera-required-card {
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 30px;
+    }
+    .required-badge {
+      background: #FF6B00;
+      color: #fff;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .required-info {
+      flex: 1;
+    }
+    .required-count {
+      color: #fff;
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 2px;
+    }
+    .required-label {
+      color: rgba(255, 255, 255, 0.7);
+      font-size: 13px;
+    }
+    .required-example {
+      font-size: 32px;
+    }
+    .camera-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      padding: 0 20px;
+    }
+    .camera-placeholder {
+      width: 44px;
+      height: 44px;
+    }
+    .camera-shutter {
+      width: 72px;
+      height: 72px;
+      border: 4px solid #fff;
+      border-radius: 50%;
+      background: transparent;
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+    }
+    .camera-shutter::before {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 56px;
+      height: 56px;
+      background: #fff;
+      border-radius: 50%;
+      transition: all 0.2s;
+    }
+    .camera-shutter:active {
+      transform: scale(0.95);
+    }
+    .camera-shutter:active::before {
+      width: 52px;
+      height: 52px;
+    }
+    .camera-confirm {
+      width: 44px;
+      height: 44px;
+      background: #00A651;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .camera-confirm:active {
+      transform: scale(0.95);
+      background: #008f45;
+    }
+    .camera-confirm .material-icons {
+      font-size: 24px;
+    }
+  </style>
+
+<body>
+  <div class="phone-frame">
+    <!-- 场景切换器（可折叠） -->
+    <div class="scene-switcher-wrapper">
+      <button class="scene-toggle-btn" onclick="toggleSceneSwitcher()" title="切换场景">
+        <span class="material-icons">menu</span>
+      </button>
+      <div class="scene-switcher" id="sceneSwitcher">
+        <button class="scene-btn active" onclick="switchScene('scene1')">场景1: 去取货</button>
+        <button class="scene-btn" onclick="switchScene('scene2')">场景2: 到店找停车</button>
+        <button class="scene-btn" onclick="switchScene('scene3')">场景3: 取货</button>
+        <button class="scene-btn" onclick="switchScene('scene4')">场景4: 送货中</button>
+        <button class="scene-btn" onclick="switchScene('scene5')">场景5: 到达送货地</button>
+      </div>
+    </div>
+    <!-- 场景1: 骑手需要前往取货地取货 -->
+    <div id="scene1" class="scene active">
+      <div class="status-bar">
+        <div class="status-left"><span class="status-time">12:15</span></div>
+        <div class="status-right">
+          <div class="ai-assistant-icon"><span class="material-icons" style="font-size: 16px;">smart_toy</span></div>
+          <div class="notification-badge">
+            <span class="material-icons" style="font-size: 20px;">notifications</span>
+            <span class="badge-dot"></span>
+          </div>
+          <span class="material-icons" style="font-size: 16px;">signal_cellular_4_bar</span>
+          <span class="material-icons" style="font-size: 16px;">battery_full</span>
+        </div>
+      </div>
+      <div class="map-container">
+        <!-- 演示按钮：模拟新派单 -->
+        <button class="demo-dispatch-btn" onclick="App.triggerDispatch()">
+          <span class="material-icons">add_shopping_cart</span>
+          模拟新派单
+        </button>
+        <!-- 导航进行中顶部信息栏 -->
+        <div class="nav-header" id="navHeader">
+          <div class="nav-info">
+            <div class="nav-distance">1.2km
+      </div>
+            <div class="nav-time">预计6分钟</div>
+          </div>
+          <div class="nav-turn-hint">
+            <span class="material-icons">turn_right</span>
+            <span class="nav-turn-text">200m后右转</span>
+          </div>
+        </div>
+        <div class="map-bg" id="mapBg">
+          <div class="route-line blue"></div>
+          <div class="location-marker"><span class="material-icons">store</span></div>
+        </div>
+      </div>
+      <div class="bottom-card">
+        <!-- 演示按钮：触发派单提示条 -->
+        <!-- 顶部嵌入提醒条（默认隐藏，通过演示按钮触发） -->
+        <div class="card-notification" id="cardNotification" style="display: none;">
+          <div class="card-notif-icon">
+            <span class="material-icons">notifications_active</span>
+          </div>
+          <div class="card-notif-content">
+            <div class="card-notif-title">您有一个新的派单</div>
+            <div class="card-notif-desc">点击查看并接单</div>
+          </div>
+          <div class="card-notif-close" onclick="App.hideCardNotification()">
+            <span class="material-icons">close</span>
+          </div>
+        </div>
+        <div class="card-title">请前往德聚轩·北京烤鸭（小营珠宝城1店）取货（共两个订单）</div>
+        <div class="info-item clock">商家预计12:30完成出餐</div>
+        <div class="info-item clock">商家位于地下一层美食城内，到附近后可根据找店指引前往商家</div>
+        <div class="action-button">
+          <span class="material-icons">navigation</span><span>开始导航</span>
+        </div>
+      </div>
+      <div class="bottom-actions">
+        <div class="quick-buttons">
+          <div class="quick-btn" onclick="openExceptionModal()">
+            <div class="quick-btn-icon"><span class="material-icons">error_outline</span></div>
+            <div class="quick-btn-text">上报异常</div>
+          </div>
+          <div class="quick-btn" onclick="openContactModal()">
+            <div class="quick-btn-icon"><span class="material-icons">phone</span></div>
+            <div class="quick-btn-text">联系</div>
+          </div>
+          <div class="quick-btn" onclick="openOrderDetailModal()">
+            <div class="quick-btn-icon"><span class="material-icons">receipt_long</span></div>
+            <div class="quick-btn-text">订单详情</div>
+          </div>
+          <div class="quick-btn" onclick="openRunCenterModal()">
+            <div class="quick-btn-icon"><span class="material-icons">list</span></div>
+            <div class="quick-btn-text">全部任务</div>
+          </div>
+        </div>
+        <div class="voice-input-area" id="voiceInputArea">
+          <div class="mode-toggle" onclick="toggleInputMode()">
+            <span class="material-icons">keyboard</span>
+          </div>
+          <div class="voice-main-area" id="voiceMainArea">
+            <!-- 声波扩散圆环 -->
+            <div class="voice-wake-rings">
+              <div class="wake-ring"></div>
+              <div class="wake-ring"></div>
+              <div class="wake-ring"></div>
+            </div>
+            <div class="cancel-hint">松手取消</div>
+            <div class="voice-hint">说"小饿小饿"唤醒语音</div>
+            <div class="listening-hint">🎤 正在聆听...</div>
+            <div class="waveform-container">
+              <div class="wave-bar"></div>
+              <div class="wave-bar"></div>
+              <div class="wave-bar"></div>
+              <div class="wave-bar"></div>
+              <div class="wave-bar"></div>
+            </div>
+          </div>
+          <input type="text" class="text-input-field" placeholder="输入文字..." id="textInput">
+          <div class="text-send-btn" onclick="sendTextMessage()">
+            <span class="material-icons">send</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- 场景2: 骑手到达取货位置附近，需要找到商家 -->
+    <div id="scene2" class="scene">
+      <div class="status-bar">
+        <div class="status-left"><span class="status-time">12:25</span></div>
+        <div class="status-right">
+          <div class="ai-assistant-icon"><span class="material-icons" style="font-size: 16px;">smart_toy</span></div>
+          <div class="notification-badge">
+            <span class="material-icons" style="font-size: 20px;">notifications</span>
+            <span class="badge-dot"></span>
+          </div>
+          <span class="material-icons" style="font-size: 16px;">signal_cellular_4_bar</span>
+          <span class="material-icons" style="font-size: 16px;">battery_full</span>
+        </div>
+      </div>
+      <div class="map-container">
+        <!-- 演示按钮：模拟新派单 -->
+        <button class="demo-dispatch-btn" onclick="App.triggerDispatch()">
+          <span class="material-icons">add_shopping_cart</span>
+          模拟新派单
+        </button>
+        <div class="map-bg">
+          <div class="route-line blue" style="background: #FF6B00;">
+      </div>
+          <div class="location-marker" style="background: #00A651;"><span class="material-icons">store</span></div>
+        </div>
+      </div>
+      <div class="bottom-card">
+        <!-- 演示按钮：触发派单提示条 -->
+        <!-- 顶部嵌入提醒条（默认隐藏，通过演示按钮触发） -->
+        <div class="card-notification" id="cardNotification" style="display: none;">
+          <div class="card-notif-icon">
+            <span class="material-icons">notifications_active</span>
+          </div>
+          <div class="card-notif-content">
+            <div class="card-notif-title">您有一个新的派单</div>
+            <div class="card-notif-desc">点击查看并接单</div>
+          </div>
+          <div class="card-notif-close" onclick="App.hideCardNotification()">
+            <span class="material-icons">close</span>
+          </div>
+        </div>
+        <div class="parking-guide">
+          <div class="tab-bar">
+            <div class="tab-item active">找停车点</div>
+            <div class="tab-item">找区域入口</div>
+            <div class="tab-item">下楼</div>
+            <div class="tab-item">找商家</div>
+          </div>
+          <div class="parking-photo">
+            <div class="doubt-btn">有疑问</div>
+            <div class="parking-photo-text">商业入口外两侧马路两边可停车</div>
+          </div>
+        </div>
+        <div class="card-title">到达德聚轩·北京烤鸭（小营珠宝城1店）附近，请参考找店指引前往商家取货（共两个订单）</div>
+        <div class="info-item clock">商家已完成出餐</div>
+        <div class="info-item clock">到店后需拍摄商家门头照片</div>
+        <div class="action-button">
+          <span class="material-icons">check_circle</span><span>我已到店</span>
+        </div>
+      </div>
+      <div class="bottom-actions">
+        <div class="quick-buttons">
+          <div class="quick-btn" onclick="openExceptionModal()">
+            <div class="quick-btn-icon"><span class="material-icons">error_outline</span></div>
+            <div class="quick-btn-text">上报异常</div>
+          </div>
+          <div class="quick-btn" onclick="openContactModal()">
+            <div class="quick-btn-icon"><span class="material-icons">phone</span></div>
+            <div class="quick-btn-text">联系</div>
+          </div>
+          <div class="quick-btn" onclick="openOrderDetailModal()">
+            <div class="quick-btn-icon"><span class="material-icons">receipt_long</span></div>
+            <div class="quick-btn-text">订单详情</div>
+          </div>
+          <div class="quick-btn" onclick="openRunCenterModal()">
+            <div class="quick-btn-icon"><span class="material-icons">list</span></div>
+            <div class="quick-btn-text">全部任务</div>
+          </div>
+        </div>
+        <div class="voice-input-area" id="voiceInputArea">
+          <div class="mode-toggle" onclick="toggleInputMode()">
+            <span class="material-icons">keyboard</span>
+          </div>
+          <div class="voice-main-area" id="voiceMainArea">
+            <!-- 声波扩散圆环 -->
+            <div class="voice-wake-rings">
+              <div class="wake-ring"></div>
+              <div class="wake-ring"></div>
+              <div class="wake-ring"></div>
+            </div>
+            <div class="cancel-hint">松手取消</div>
+            <div class="voice-hint">说"小饿小饿"唤醒语音</div>
+            <div class="listening-hint">🎤 正在聆听...</div>
+            <div class="waveform-container">
+              <div class="wave-bar"></div>
+              <div class="wave-bar"></div>
+              <div class="wave-bar"></div>
+              <div class="wave-bar"></div>
+              <div class="wave-bar"></div>
+            </div>
+          </div>
+          <input type="text" class="text-input-field" placeholder="输入文字..." id="textInput">
+          <div class="text-send-btn" onclick="sendTextMessage()">
+            <span class="material-icons">send</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- 场景3: 骑手到达商家取货 -->
+    <div id="scene3" class="scene">
+      <div class="status-bar">
+        <div class="status-left"><span class="status-time">12:28</span></div>
+        <div class="status-right">
+          <div class="ai-assistant-icon"><span class="material-icons" style="font-size: 16px;">smart_toy</span></div>
+          <div class="notification-badge">
+            <span class="material-icons" style="font-size: 20px;">notifications</span>
+            <span class="badge-dot"></span>
+          </div>
+          <span class="material-icons" style="font-size: 16px;">signal_cellular_4_bar</span>
+          <span class="material-icons" style="font-size: 16px;">battery_full</span>
+        </div>
+      </div>
+      <div class="map-container">
+        <!-- 演示按钮：模拟新派单 -->
+        <button class="demo-dispatch-btn" onclick="App.triggerDispatch()">
+          <span class="material-icons">add_shopping_cart</span>
+          模拟新派单
+        </button>
+        <div class="map-bg">
+          <div class="route-line blue" style="background: #00A651;">
+      </div>
+          <div class="location-marker" style="background: #FF6B00;"><span class="material-icons">shopping_bag</span></div>
+        </div>
+      </div>
+      <div class="bottom-card">
+        <!-- 演示按钮：触发派单提示条 -->
+        <!-- 顶部嵌入提醒条（默认隐藏，通过演示按钮触发） -->
+        <div class="card-notification" id="cardNotification" style="display: none;">
+          <div class="card-notif-icon">
+            <span class="material-icons">notifications_active</span>
+          </div>
+          <div class="card-notif-content">
+            <div class="card-notif-title">您有一个新的派单</div>
+            <div class="card-notif-desc">点击查看并接单</div>
+          </div>
+          <div class="card-notif-close" onclick="App.hideCardNotification()">
+            <span class="material-icons">close</span>
+          </div>
+        </div>
+        <div class="parking-guide">
+          <div class="tab-bar">
+            <div class="tab-item active">找停车点</div>
+            <div class="tab-item">找区域入口</div>
+            <div class="tab-item">下楼</div>
+            <div class="tab-item">找商家</div>
+          </div>
+          <div class="parking-photo">
+            <div class="doubt-btn">有疑问</div>
+            <div class="parking-photo-text">商业入口外两侧马路两边可停车</div>
+          </div>
+        </div>
+        <div class="card-title">已到达德聚轩·北京烤鸭（小营珠宝城1店），请取#抖音dy4和#饿了么15两个订单</div>
+        <div class="info-item clock">商家已完成出餐</div>
+        <div class="info-item clock">请仔细检查外包装等，若存在易损易洒风险，可<a href="#" class="pickup-link" style="color: #FF6B00; text-decoration: none; font-weight: 600;">拍照取货</a></div>
+        <div class="action-button">
+          <span class="material-icons">shopping_bag</span><span>我已取货</span>
+        </div>
+      </div>
+      <div class="bottom-actions">
+        <div class="quick-buttons">
+          <div class="quick-btn" onclick="openExceptionModal()">
+            <div class="quick-btn-icon"><span class="material-icons">error_outline</span></div>
+            <div class="quick-btn-text">上报异常</div>
+          </div>
+          <div class="quick-btn" onclick="openContactModal()">
+            <div class="quick-btn-icon"><span class="material-icons">phone</span></div>
+            <div class="quick-btn-text">联系</div>
+          </div>
+          <div class="quick-btn" onclick="openOrderDetailModal()">
+            <div class="quick-btn-icon"><span class="material-icons">receipt_long</span></div>
+            <div class="quick-btn-text">订单详情</div>
+          </div>
+          <div class="quick-btn" onclick="openRunCenterModal()">
+            <div class="quick-btn-icon"><span class="material-icons">list</span></div>
+            <div class="quick-btn-text">全部任务</div>
+          </div>
+        </div>
+        <div class="voice-input-area" id="voiceInputArea">
+          <div class="mode-toggle" onclick="toggleInputMode()">
+            <span class="material-icons">keyboard</span>
+          </div>
+          <div class="voice-main-area" id="voiceMainArea">
+            <!-- 声波扩散圆环 -->
+            <div class="voice-wake-rings">
+              <div class="wake-ring"></div>
+              <div class="wake-ring"></div>
+              <div class="wake-ring"></div>
+            </div>
+            <div class="cancel-hint">松手取消</div>
+            <div class="voice-hint">说"小饿小饿"唤醒语音</div>
+            <div class="listening-hint">🎤 正在聆听...</div>
+            <div class="waveform-container">
+              <div class="wave-bar"></div>
+              <div class="wave-bar"></div>
+              <div class="wave-bar"></div>
+              <div class="wave-bar"></div>
+              <div class="wave-bar"></div>
+            </div>
+          </div>
+          <input type="text" class="text-input-field" placeholder="输入文字..." id="textInput">
+          <div class="text-send-btn" onclick="sendTextMessage()">
+            <span class="material-icons">send</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- 场景4: 骑手取货后，需要前往送货地点 -->
+    <div id="scene4" class="scene">
+      <div class="status-bar">
+        <div class="status-left"><span class="status-time">12:35</span></div>
+        <div class="status-right">
+          <div class="ai-assistant-icon"><span class="material-icons" style="font-size: 16px;">smart_toy</span></div>
+          <div class="notification-badge">
+            <span class="material-icons" style="font-size: 20px;">notifications</span>
+            <span class="badge-dot"></span>
+          </div>
+          <span class="material-icons" style="font-size: 16px;">signal_cellular_4_bar</span>
+          <span class="material-icons" style="font-size: 16px;">battery_full</span>
+        </div>
+      </div>
+      <div class="map-container">
+        <!-- 演示按钮：模拟新派单 -->
+        <button class="demo-dispatch-btn" onclick="App.triggerDispatch()">
+          <span class="material-icons">add_shopping_cart</span>
+          模拟新派单
+        </button>
+        <div class="map-bg">
+          <div class="route-line">
+      </div>
+          <div class="location-marker"><span class="material-icons">navigation</span></div>
+        </div>
+      </div>
+      <div class="bottom-card">
+        <!-- 演示按钮：触发派单提示条 -->
+<!-- 顶部嵌入提醒条（默认隐藏，通过场景6触发） -->
+        <div class="card-notification" id="cardNotification" style="display: none;">
+          <div class="card-notif-icon">
+            <span class="material-icons">notifications_active</span>
+          </div>
+          <div class="card-notif-content">
+            <div class="card-notif-title">您有一个新的派单</div>
+            <div class="card-notif-desc">点击查看并接单</div>
+          </div>
+          <div class="card-notif-close" onclick="hideCardNotification()">
+            <span class="material-icons">close</span>
+          </div>
+        </div>
+        <div class="card-title">请在13:30前将#抖音dy4订单送到惠新东街乙8号楼4单元601</div>
+        <div class="info-item">⏰ 顾客备注：不要打电话，放在门口。</div>
+        <div class="info-item">⏰ 订单非当面交付，送达时需要拍照。</div>
+        <div class="action-button green">
+          <span class="material-icons">navigation</span><span>开始导航</span>
+        </div>
+      </div>
+      <div class="bottom-actions">
+        <div class="quick-buttons">
+          <div class="quick-btn" onclick="openExceptionModal()">
+            <div class="quick-btn-icon"><span class="material-icons">error_outline</span></div>
+            <div class="quick-btn-text">上报异常</div>
+          </div>
+          <div class="quick-btn" onclick="openContactModal()">
+            <div class="quick-btn-icon"><span class="material-icons">phone</span></div>
+            <div class="quick-btn-text">联系</div>
+          </div>
+          <div class="quick-btn" onclick="openOrderDetailModal()">
+            <div class="quick-btn-icon"><span class="material-icons">receipt_long</span></div>
+            <div class="quick-btn-text">订单详情</div>
+          </div>
+          <div class="quick-btn" onclick="openRunCenterModal()">
+            <div class="quick-btn-icon"><span class="material-icons">list</span></div>
+            <div class="quick-btn-text">全部任务</div>
+          </div>
+        </div>
+        <div class="voice-input-area" id="voiceInputArea">
+          <div class="mode-toggle" onclick="toggleInputMode()">
+            <span class="material-icons">keyboard</span>
+          </div>
+          <div class="voice-main-area" id="voiceMainArea">
+            <!-- 声波扩散圆环 -->
+            <div class="voice-wake-rings">
+              <div class="wake-ring"></div>
+              <div class="wake-ring"></div>
+              <div class="wake-ring"></div>
+            </div>
+            <div class="cancel-hint">松手取消</div>
+            <div class="voice-hint">说"小饿小饿"唤醒语音</div>
+            <div class="listening-hint">🎤 正在聆听...</div>
+            <div class="waveform-container">
+              <div class="wave-bar"></div>
+              <div class="wave-bar"></div>
+              <div class="wave-bar"></div>
+              <div class="wave-bar"></div>
+              <div class="wave-bar"></div>
+            </div>
+          </div>
+          <input type="text" class="text-input-field" placeholder="输入文字..." id="textInput">
+          <div class="text-send-btn" onclick="sendTextMessage()">
+            <span class="material-icons">send</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- 场景5: 骑手到达送货地附近 -->
+    <div id="scene5" class="scene">
+      <div class="status-bar">
+        <div class="status-left"><span class="status-time">12:50</span></div>
+        <div class="status-right">
+          <div class="ai-assistant-icon"><span class="material-icons" style="font-size: 16px;">smart_toy</span></div>
+          <div class="notification-badge">
+            <span class="material-icons" style="font-size: 20px;">notifications</span>
+            <span class="badge-dot"></span>
+          </div>
+          <span class="material-icons" style="font-size: 16px;">signal_cellular_4_bar</span>
+          <span class="material-icons" style="font-size: 16px;">battery_full</span>
+        </div>
+      </div>
+      <div class="map-container">
+        <!-- 演示按钮：模拟新派单 -->
+        <button class="demo-dispatch-btn" onclick="App.triggerDispatch()">
+          <span class="material-icons">add_shopping_cart</span>
+          模拟新派单
+        </button>
+        <div class="map-bg">
+          <div class="route-line" style="background: #FF6B00;">
+      </div>
+          <div class="location-marker" style="background: #00A651;"><span class="material-icons">home</span></div>
+        </div>
+      </div>
+      <div class="bottom-card">
+        <!-- 演示按钮：触发派单提示条 -->
+<!-- 顶部嵌入提醒条（默认隐藏，通过场景6触发） -->
+        <div class="card-notification" id="cardNotification" style="display: none;">
+          <div class="card-notif-icon">
+            <span class="material-icons">notifications_active</span>
+          </div>
+          <div class="card-notif-content">
+            <div class="card-notif-title">您有一个新的派单</div>
+            <div class="card-notif-desc">点击查看并接单</div>
+          </div>
+          <div class="card-notif-close" onclick="hideCardNotification()">
+            <span class="material-icons">close</span>
+          </div>
+        </div>
+        <div class="card-title">请在13:30前将#抖音dy4订单送到惠新东街乙8号楼4单元601</div>
+        <div class="info-item">⏰ 顾客备注：不要打电话，放在门口</div>
+        <div class="info-item">⏰ 订单非当面交付，送达时需要拍照。</div>
+        <div class="action-button green" onclick="openCameraDelivery()">
+          <span class="material-icons">camera_alt</span><span>拍照送达</span>
+        </div>
+      </div>
+      <div class="bottom-actions">
+        <div class="quick-buttons">
+          <div class="quick-btn" onclick="openExceptionModal()">
+            <div class="quick-btn-icon"><span class="material-icons">error_outline</span></div>
+            <div class="quick-btn-text">上报异常</div>
+          </div>
+          <div class="quick-btn" onclick="openContactModal()">
+            <div class="quick-btn-icon"><span class="material-icons">phone</span></div>
+            <div class="quick-btn-text">联系</div>
+          </div>
+          <div class="quick-btn" onclick="openOrderDetailModal()">
+            <div class="quick-btn-icon"><span class="material-icons">receipt_long</span></div>
+            <div class="quick-btn-text">订单详情</div>
+          </div>
+          <div class="quick-btn" onclick="openRunCenterModal()">
+            <div class="quick-btn-icon"><span class="material-icons">list</span></div>
+            <div class="quick-btn-text">全部任务</div>
+          </div>
+        </div>
+        <div class="voice-input-area" id="voiceInputArea">
+          <div class="mode-toggle" onclick="toggleInputMode()">
+            <span class="material-icons">keyboard</span>
+          </div>
+          <div class="voice-main-area" id="voiceMainArea">
+            <!-- 声波扩散圆环 -->
+            <div class="voice-wake-rings">
+              <div class="wake-ring"></div>
+              <div class="wake-ring"></div>
+              <div class="wake-ring"></div>
+            </div>
+            <div class="cancel-hint">松手取消</div>
+            <div class="voice-hint">说"小饿小饿"唤醒语音</div>
+            <div class="listening-hint">🎤 正在聆听...</div>
+            <div class="waveform-container">
+              <div class="wave-bar"></div>
+              <div class="wave-bar"></div>
+              <div class="wave-bar"></div>
+              <div class="wave-bar"></div>
+              <div class="wave-bar"></div>
+            </div>
+          </div>
+          <input type="text" class="text-input-field" placeholder="输入文字..." id="textInput">
+          <div class="text-send-btn" onclick="sendTextMessage()">
+            <span class="material-icons">send</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- 场景6: 当前任务作业过程中，系统派单给骑手 -->
+    <div id="scene6" class="scene">
+      <div class="status-bar">
+        <div class="status-left"><span class="status-time">12:45</span></div>
+        <div class="status-right">
+          <div class="ai-assistant-icon"><span class="material-icons" style="font-size: 16px;">smart_toy</span></div>
+          <div class="notification-badge">
+            <span class="material-icons" style="font-size: 20px;">notifications</span>
+            <span class="badge-dot"></span>
+          </div>
+          <span class="material-icons" style="font-size: 16px;">signal_cellular_4_bar</span>
+          <span class="material-icons" style="font-size: 16px;">battery_full</span>
+        </div>
+      </div>
+      <div class="map-container">
+        <!-- 演示按钮：模拟新派单 -->
+        <button class="demo-dispatch-btn" onclick="App.triggerDispatch()">
+          <span class="material-icons">add_shopping_cart</span>
+          模拟新派单
+        </button>
+        <div class="map-bg">
+          <div class="route-line">
+      </div>
+          <div class="location-marker" style="background: #FF6B00;"><span class="material-icons">navigation</span></div>
+        </div>
+      </div>
+      <div class="bottom-card">
+        <!-- 演示按钮：触发派单提示条 -->
+<!-- 顶部嵌入提醒条（默认隐藏，通过下方按钮触发） -->
+        <div class="card-notification" id="cardNotification" style="display: none;">
+          <div class="card-notif-icon">
+            <span class="material-icons">notifications_active</span>
+          </div>
+          <div class="card-notif-content">
+            <div class="card-notif-title">您有一个新的派单</div>
+            <div class="card-notif-desc">点击查看并接单</div>
+          </div>
+          <div class="card-notif-close" onclick="hideCardNotification()">
+            <span class="material-icons">close</span>
+          </div>
+        </div>
+        <div class="card-title">请前往德聚轩·北京烤鸭（小营珠宝城1店）取货（共两个订单）</div>
+        <div class="info-item clock">商家预计12:30完成出餐</div>
+        <div class="info-item clock">商家位于地下一层美食城内，到附近后可根据找店指引前往商家</div>
+        <div class="action-button dispatch-demo-btn">
+          <span class="material-icons">add_alert</span><span>模拟新派单（点击显示提醒条）</span>
+        </div>
+      </div>
+      <div class="bottom-actions">
+        <div class="quick-buttons">
+          <div class="quick-btn" onclick="openExceptionModal()">
+            <div class="quick-btn-icon"><span class="material-icons">error_outline</span></div>
+            <div class="quick-btn-text">上报异常</div>
+          </div>
+          <div class="quick-btn" onclick="openContactModal()">
+            <div class="quick-btn-icon"><span class="material-icons">phone</span></div>
+            <div class="quick-btn-text">联系</div>
+          </div>
+          <div class="quick-btn" onclick="openOrderDetailModal()">
+            <div class="quick-btn-icon"><span class="material-icons">receipt_long</span></div>
+            <div class="quick-btn-text">订单详情</div>
+          </div>
+          <div class="quick-btn" onclick="openRunCenterModal()">
+            <div class="quick-btn-icon"><span class="material-icons">list</span></div>
+            <div class="quick-btn-text">全部任务</div>
+          </div>
+        </div>
+        <div class="voice-input-area" id="voiceInputArea">
+          <div class="mode-toggle" onclick="toggleInputMode()">
+            <span class="material-icons">keyboard</span>
+          </div>
+          <div class="voice-main-area" id="voiceMainArea">
+            <!-- 声波扩散圆环 -->
+            <div class="voice-wake-rings">
+              <div class="wake-ring"></div>
+              <div class="wake-ring"></div>
+              <div class="wake-ring"></div>
+            </div>
+            <div class="cancel-hint">松手取消</div>
+            <div class="voice-hint">说"小饿小饿"唤醒语音</div>
+            <div class="listening-hint">🎤 正在聆听...</div>
+            <div class="waveform-container">
+              <div class="wave-bar"></div>
+              <div class="wave-bar"></div>
+              <div class="wave-bar"></div>
+              <div class="wave-bar"></div>
+              <div class="wave-bar"></div>
+            </div>
+          </div>
+          <input type="text" class="text-input-field" placeholder="输入文字..." id="textInput">
+          <div class="text-send-btn" onclick="sendTextMessage()">
+            <span class="material-icons">send</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- 全局派单提示条（可在任意场景显示） -->
+    <div id="dispatchNotification" class="dispatch-notification" style="display: none;">
+      <div class="dispatch-notif-icon">
+        <span class="material-icons">add_alert</span>
+      </div>
+      <div class="dispatch-notif-content">
+        <div class="dispatch-notif-title">您有一个新的派单</div>
+        <div class="dispatch-notif-desc">点击查看并接单</div>
+      </div>
+      <div class="dispatch-notif-close" onclick="hideDispatchNotification()">
+        <span class="material-icons">close</span>
+      </div>
+    </div>
+    
+    <!-- 拍照取货页面 -->
+    <div id="cameraPickupPage" class="camera-page">
+      <div class="camera-viewfinder">
+        <!-- 右上角功能按钮 -->
+        <div class="camera-top-actions">
+          <div class="camera-action-btn" onclick="closeCameraPage()">
+            <span class="material-icons">close</span>
+          </div>
+          <div class="camera-action-btn">
+            <span class="material-icons">flash_on</span>
+          </div>
+          <div class="camera-action-btn">
+            <span class="material-icons">flip_camera_ios</span>
+          </div>
+        </div>
+      </div>
+      <div class="camera-bottom-area">
+        <div class="camera-title">拍完整的货品照片</div>
+        <div class="camera-desc">请拍摄完整的货品外包装，确保清晰可见</div>
+        <!-- 可选拍照提示卡片 -->
+        <div class="camera-required-card">
+          <div class="required-badge">可选</div>
+          <div class="required-info">
+            <div class="required-count">拍照留存凭证</div>
+            <div class="required-label">用于记录取货时的货品状态</div>
+          </div>
+          <div class="required-example">📦</div>
+        </div>
+        <!-- 拍照控制区 -->
+        <div class="camera-controls">
+          <div class="camera-placeholder"></div>
+          <div class="camera-shutter" onclick="takePhoto()"></div>
+          <div class="camera-confirm" onclick="confirmPhoto('pickup')">
+            <span class="material-icons">check</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- 拍照送达页面 -->
+    <div id="cameraDeliveryPage" class="camera-page">
+      <div class="camera-viewfinder">
+        <!-- 右上角功能按钮 -->
+        <div class="camera-top-actions">
+          <div class="camera-action-btn" onclick="closeCameraPage()">
+            <span class="material-icons">close</span>
+          </div>
+          <div class="camera-action-btn">
+            <span class="material-icons">flash_on</span>
+          </div>
+          <div class="camera-action-btn">
+            <span class="material-icons">flip_camera_ios</span>
+          </div>
+        </div>
+      </div>
+      <div class="camera-bottom-area">
+        <div class="camera-title">拍完整的送达照片</div>
+        <div class="camera-desc">请拍摄货品放置在指定位置的照片</div>
+        <!-- 强制拍照提示卡片 -->
+        <div class="camera-required-card">
+          <div class="required-badge">必拍</div>
+          <div class="required-info">
+            <div class="required-count">1/1</div>
+            <div class="required-label">订单非当面交付，必须拍照</div>
+          </div>
+          <div class="required-example">🏠</div>
+        </div>
+        <!-- 拍照控制区 -->
+        <div class="camera-controls">
+          <div class="camera-placeholder"></div>
+          <div class="camera-shutter" onclick="takePhoto()"></div>
+          <div class="camera-confirm" onclick="confirmPhoto('delivery')">
+            <span class="material-icons">check</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    // 场景切换器折叠/展开功能
+    let isSceneSwitcherExpanded = false;
+    
+    function toggleSceneSwitcher() {
+      const switcher = document.getElementById('sceneSwitcher');
+      const toggleBtn = document.querySelector('.scene-toggle-btn');
+      
+      isSceneSwitcherExpanded = !isSceneSwitcherExpanded;
+      
+      if (isSceneSwitcherExpanded) {
+        switcher.classList.add('expanded');
+        toggleBtn.classList.add('expanded');
+        toggleBtn.innerHTML = '<span class="material-icons">close</span>';
+      } else {
+        switcher.classList.remove('expanded');
+        toggleBtn.classList.remove('expanded');
+        toggleBtn.innerHTML = '<span class="material-icons">menu</span>';
+      }
+    }
+    
+    function switchScene(sceneId) {
+      document.querySelectorAll('.scene').forEach(s => s.classList.remove('active'));
+      document.getElementById(sceneId).classList.add('active');
+      document.querySelectorAll('.scene-btn').forEach(b => b.classList.remove('active'));
+      event.target.classList.add('active');
+      
+      // 点击场景按钮后自动收起
+      if (isSceneSwitcherExpanded) {
+        toggleSceneSwitcher();
+      }
+    }
+    
+    // 通用通知栏函数 - 支持4种类型
+    const notificationConfig = {
+      'new-order': {
+        type: 'type-new-order',
+        icon: 'notifications_active',
+        title: '您有一个新的派单',
+        desc: '请及时处理，避免超时',
+        actionText: '查看'
+      },
+      'timeout': {
+        type: 'type-timeout',
+        icon: 'access_time',
+        title: '订单即将超时',
+        desc: '剩余时间不足10分钟，请尽快送达',
+        actionText: '导航'
+      },
+      'alert': {
+        type: 'type-alert',
+        icon: 'warning',
+        title: '顾客修改了配送地址',
+        desc: '新地址：朝阳区建国路88号SOHO现代城A座',
+        actionText: '确认'
+      },
+      'benefit': {
+        type: 'type-benefit',
+        icon: 'card_giftcard',
+        title: '尖峰收入加速卡已生效',
+        desc: '当前时段每单额外奖励3元，有效期至14:00',
+        actionText: '详情'
+      }
+    };
+    
+    function showNotification(type) {
+      const bar = document.getElementById('notificationBar');
+      const config = notificationConfig[type];
+      
+      // 移除所有类型类
+      bar.classList.remove('type-new-order', 'type-timeout', 'type-alert', 'type-benefit');
+      
+      // 添加新类型类
+      bar.classList.add(config.type);
+      
+      // 更新内容
+      document.getElementById('notifIcon').textContent = config.icon;
+      document.getElementById('notifTitle').textContent = config.title;
+      document.getElementById('notifDesc').textContent = config.desc;
+      document.getElementById('notifAction').textContent = config.actionText;
+      
+      // 显示通知条
+      bar.classList.add('show');
+      
+      // 5秒后停止脉冲动画
+      setTimeout(() => {
+        bar.style.animation = 'slideUpBounce 0.6s ease-out forwards';
+      }, 5000);
+    }
+    
+    function hideNotification() {
+      const bar = document.getElementById('notificationBar');
+      bar.classList.remove('show');
+    }
+    
+    function handleNotifAction() {
+      alert('跳转到对应功能页面（演示）');
+    }
+
+
+    // 新版语音输入交互逻辑 - 支持"小饿小饿"唤醒
+    let isListening = false;  // 是否正在监听唤醒词
+    let isRecording = false;  // 是否正在录音
+    let isTextMode = false;   // 是否为文本模式
+    let recognition = null;   // Web Speech API识别对象
+    
+    const voiceInputArea = document.getElementById('voiceInputArea');
+    const voiceMainArea = document.getElementById('voiceMainArea');
+    const textInputField = document.getElementById('textInputField');
+    
+    // 切换输入模式（语音/键盘）
+    function toggleInputMode() {
+      isTextMode = !isTextMode;
+      if (isTextMode) {
+        voiceInputArea.classList.add('text-mode');
+        voiceInputArea.classList.remove('listening');
+        stopWakeWordListening();
+        setTimeout(() => textInputField.focus(), 100);
+      } else {
+        voiceInputArea.classList.remove('text-mode');
+        startWakeWordListening();
+      }
+    }
+    
+    // 启动唤醒词监听
+    function startWakeWordListening() {
+      if (isTextMode || isListening) return;
+      
+      // 检查浏览器是否支持Web Speech API
+      if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+        console.log('浏览器不支持Web Speech API，使用模拟模式');
+        simulateWakeWordDetection();
+        return;
+      }
+      
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      recognition = new SpeechRecognition();
+      recognition.lang = 'zh-CN';
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      
+      recognition.onstart = function() {
+        isListening = true;
+        voiceInputArea.classList.add('listening');
+        console.log('开始监听唤醒词...');
+      };
+      
+      recognition.onresult = function(event) {
+        const last = event.results.length - 1;
+        const transcript = event.results[last][0].transcript.toLowerCase();
+        console.log('识别到:', transcript);
+        
+        // 检测唤醒词"小饿小饿"
+        if (transcript.includes('小饿小饿') || transcript.includes('小饿')) {
+          console.log('检测到唤醒词！');
+          stopWakeWordListening();
+          startVoiceRecording();
+        }
+      };
+      
+      recognition.onerror = function(event) {
+        console.error('语音识别错误:', event.error);
+        if (event.error === 'no-speech') {
+          // 无语音输入，继续监听
+          return;
+        }
+        stopWakeWordListening();
+      };
+      
+      recognition.onend = function() {
+        if (isListening && !isRecording) {
+          // 如果不是主动停止，则重新启动监听
+          try {
+            recognition.start();
+          } catch(e) {
+            console.log('重新启动监听失败');
+          }
+        }
+      };
+      
+      try {
+        recognition.start();
+      } catch(e) {
+        console.error('启动语音识别失败:', e);
+        simulateWakeWordDetection();
+      }
+    }
+    
+    // 停止唤醒词监听
+    function stopWakeWordListening() {
+      isListening = false;
+      voiceInputArea.classList.remove('listening');
+      if (recognition) {
+        try {
+          recognition.stop();
+        } catch(e) {
+          console.log('停止语音识别失败');
+        }
+        recognition = null;
+      }
+    }
+    
+    // 模拟唤醒词检测（用于演示）
+    function simulateWakeWordDetection() {
+      isListening = true;
+      voiceInputArea.classList.add('listening');
+      console.log('模拟模式：点击任意位置触发"小饿小饿"唤醒');
+      
+      // 点击voiceMainArea模拟唤醒
+      voiceMainArea.addEventListener('click', function handler() {
+        if (!isListening) return;
+        voiceMainArea.removeEventListener('click', handler);
+        console.log('模拟检测到唤醒词！');
+        stopWakeWordListening();
+        setTimeout(() => {
+          startVoiceRecording();
+        }, 500);
+      });
+    }
+    
+    // 开始语音录音
+    function startVoiceRecording() {
+      isRecording = true;
+      voiceInputArea.classList.add('recording');
+      voiceInputArea.classList.remove('listening');
+      
+      // 模拟录音3秒后自动发送
+      setTimeout(() => {
+        handleRecordEnd();
+      }, 3000);
+    }
+    
+    // 处理录音结束
+    function handleRecordEnd() {
+      voiceInputArea.classList.remove('recording');
+      isRecording = false;
+      
+      // 模拟语音转文字
+      const mockTexts = [
+        '我已到店，准备取货',
+        '顾客电话打不通',
+        '商家出餐延迟，预计晚10分钟',
+        '订单已送达，放在门口了'
+      ];
+      const randomText = mockTexts[Math.floor(Math.random() * mockTexts.length)];
+      alert(`语音识别结果：${randomText}\n\n（实际应用中会调用语音识别API）`);
+      
+      // 录音结束后重新开启唤醒监听
+      if (!isTextMode) {
+        setTimeout(() => {
+          startWakeWordListening();
+        }, 1000);
+      }
+    }
+    
+    // 文本模式发送
+    document.getElementById('textSendBtn').addEventListener('click', function() {
+      const text = textInputField.value.trim();
+      if (text) {
+        alert(`发送消息：${text}`);
+        textInputField.value = '';
+      }
+    });
+    
+    // 文本框回车发送
+    textInputField.addEventListener('keypress', function(e) {
+      if (e.key === 'Enter') {
+        document.getElementById('textSendBtn').click();
+      }
+    });
+    
+    // 页面加载完成后自动启动唤醒监听
+    window.addEventListener('load', function() {
+      setTimeout(() => {
+        if (!isTextMode) {
+          startWakeWordListening();
+        }
+      }, 1000);
+    });
+
+    
+    voiceMainArea.addEventListener('mousedown', function(e) {
+      if (isTextMode) return;
+      isRecording = true;
+      recordStartTime = Date.now();
+      startX = e.clientX;
+      voiceInputArea.classList.add('recording');
+      voiceInputArea.classList.remove('show-cancel');
+    });
+    
+    // 录音中移动检测（左滑取消）
+    voiceMainArea.addEventListener('touchmove', function(e) {
+      if (!isRecording) return;
+      const currentX = e.touches[0].clientX;
+      const diff = startX - currentX;
+      if (diff > 50) {
+        voiceInputArea.classList.add('show-cancel');
+      } else {
+        voiceInputArea.classList.remove('show-cancel');
+      }
+    });
+    
+    // 松手结束录音
+    voiceMainArea.addEventListener('touchend', function(e) {
+      if (!isRecording) return;
+      handleRecordEnd();
+    });
+    
+    voiceMainArea.addEventListener('mouseup', function(e) {
+      if (!isRecording) return;
+      handleRecordEnd();
+    });
+    
+    // 处理录音结束
+    function handleRecordEnd() {
+      const duration = Date.now() - recordStartTime;
+      const isCancelled = voiceInputArea.classList.contains('show-cancel');
+      
+      voiceInputArea.classList.remove('recording', 'show-cancel');
+      isRecording = false;
+      
+      if (isCancelled) {
+        console.log('录音已取消');
+        return;
+      }
+      
+      if (duration < 500) {
+        console.log('录音时间太短');
+        return;
+      }
+      
+      // 模拟语音转文字并发送
+      const mockTexts = [
+        '我已到店，准备取货',
+        '顾客电话打不通',
+        '商家出餐延迟，预计晚10分钟',
+        '订单已送达，放在门口了'
+      ];
+      const randomText = mockTexts[Math.floor(Math.random() * mockTexts.length)];
+      alert(`语音识别结果：${randomText}\n\n（实际应用中会调用语音识别API）`);
+    }
+    
+    // 文本模式发送
+    document.getElementById('textSendBtn').addEventListener('click', function() {
+      const text = textInputField.value.trim();
+      if (text) {
+        alert(`发送消息：${text}`);
+        textInputField.value = '';
+      }
+    });
+    
+    // 文本框回车发送
+    textInputField.addEventListener('keypress', function(e) {
+      if (e.key === 'Enter') {
+        document.getElementById('textSendBtn').click();
+      }
+    });
+    
+    // 隐藏卡片顶部提醒条
+    function hideCardNotification() {
+      const notifications = document.querySelectorAll('.card-notification');
+      notifications.forEach(notif => {
+        notif.style.display = 'none';
+      });
+    }
+    
+    // 显示卡片顶部提醒条（用于演示）
+    function showCardNotification() {
+      const notifications = document.querySelectorAll('.card-notification');
+      notifications.forEach(notif => {
+        notif.style.display = 'flex';
+      });
+    }
+    
+    // ========== 新增：导航动效和二级页面交互 ==========
+    
+    // 开始导航 - 触发动效切换到导航进行中状态
+    function startNavigation() {
+      const mapBg = document.getElementById('mapBg');
+      const navHeader = document.getElementById('navHeader');
+      
+      if (mapBg && navHeader) {
+        // 添加导航进行中状态类
+        mapBg.classList.add('navigating');
+        // 显示顶部导航信息栏
+        navHeader.classList.add('show');
+        
+        // 模拟导航过程中的动态更新
+        let distance = 1.2;
+        let time = 6;
+        const interval = setInterval(() => {
+          distance -= 0.1;
+          time -= 0.5;
+          if (distance <= 0) {
+            clearInterval(interval);
+            distance = 0;
+            time = 0;
+          }
+          const distanceEl = navHeader.querySelector('.nav-distance');
+          const timeEl = navHeader.querySelector('.nav-time');
+          if (distanceEl) distanceEl.textContent = distance.toFixed(1) + 'km';
+          if (timeEl) timeEl.textContent = '预计' + Math.ceil(time) + '分钟';
+        }, 3000);
+      }
+    }
+    
+    // 为所有"开始导航"按钮添加点击事件（使用事件委托）
+    document.addEventListener('click', function(e) {
+      const btn = e.target.closest('.action-button');
+      if (btn && btn.textContent.includes('开始导航')) {
+        startNavigation();
+      }
+    });
+    
+    // 打开联系弹窗
+    function openContactModal() {
+      document.getElementById('contactModal').classList.add('show');
+    }
+    
+    // 关闭联系弹窗
+    function closeContactModal() {
+      document.getElementById('contactModal').classList.remove('show');
+    }
+    
+    // 打开异常列表页
+    function openExceptionModal() {
+      document.getElementById('exceptionModal').classList.add('show');
+    }
+    
+    // 关闭异常列表页
+    function closeExceptionModal() {
+      document.getElementById('exceptionModal').classList.remove('show');
+    }
+    
+    // 打开跑单中心
+    function openRunCenterModal() {
+      document.getElementById('runCenterModal').classList.add('show');
+    }
+    
+    // 关闭跑单中心
+    function closeRunCenterModal() {
+      document.getElementById('runCenterModal').classList.remove('show');
+    }
+    
+    // 打开订单详情页
+    function openOrderDetailModal() {
+      document.getElementById('orderDetailModal').classList.add('show');
+    }
+    
+    // 关闭订单详情页
+    function closeOrderDetailModal() {
+      document.getElementById('orderDetailModal').classList.remove('show');
+    }
+    
+    // ========== 拍照页面交互 ==========
+    // 打开拍照取货页面
+    function openCameraPickup() {
+      document.getElementById('cameraPickupPage').classList.add('active');
+    }
+    
+    // 打开拍照送达页面
+    function openCameraDelivery() {
+      document.getElementById('cameraDeliveryPage').classList.add('active');
+    }
+    
+    // 关闭拍照页面
+    function closeCameraPage() {
+      document.querySelectorAll('.camera-page').forEach(page => {
+        page.classList.remove('active');
+      });
+    }
+    
+    // 模拟拍照
+    function takePhoto() {
+      const shutter = event.target;
+      shutter.style.transform = 'scale(0.9)';
+      setTimeout(() => {
+        shutter.style.transform = 'scale(1)';
+      }, 150);
+    }
+    
+    // 确认拍照并返回
+    function confirmPhoto(type) {
+      closeCameraPage();
+      if (type === 'pickup') {
+        alert('✅ 取货照片已上传，继续配送流程...');
+        // 拍照取货确认后流转到场景4（送货中）
+        switchScene('scene4');
+      } else {
+        alert('✅ 送达照片已上传，订单完成！');
+        // 拍照送达确认后流转到场景6（新派单演示）
+        switchScene('scene6');
+      }
+    }
+    
+    // ========== 场景流转核心逻辑 ==========
+    // 场景1主按钮：开始导航 → 切换到场景2（到店找停车）
+    function handleScene1MainBtn() {
+      switchScene('scene2');
+    }
+    
+    // 场景2主按钮：我已到店 → 切换到场景3（取货）
+    function handleScene2MainBtn() {
+      switchScene('scene3');
+    }
+    
+    // 场景3主按钮：我已取货 → 切换到场景4（送货中）
+    function handleScene3MainBtn() {
+      switchScene('scene4');
+    }
+    
+    // 场景4主按钮：我已送达 → 切换到场景5（到达送货地，需拍照）
+    function handleScene4MainBtn() {
+      switchScene('scene5');
+    }
+    
+    // 场景5主按钮：拍照送达 → 打开拍照页面
+    function handleScene5MainBtn() {
+      openCameraDelivery();
+    }
+    
+    // 全局派单提示条触发函数（可在任意场景调用）
+    function triggerDispatchNotification() {
+      const notification = document.getElementById('dispatchNotification');
+      if (notification) {
+        // 显示通知条
+        notification.style.display = 'flex';
+        setTimeout(() => {
+          notification.classList.add('show');
+        }, 10);
+        
+        // 5秒后自动隐藏
+        setTimeout(() => {
+          notification.classList.remove('show');
+          setTimeout(() => {
+            notification.style.display = 'none';
+          }, 300);
+        }, 5000);
+      }
+    }
+    
+    // 隐藏全局派单提示条
+    function hideDispatchNotification() {
+      const notification = document.getElementById('dispatchNotification');
+      if (notification) {
+        notification.classList.remove('show');
+        setTimeout(() => {
+          notification.style.display = 'none';
+        }, 300);
+      }
+    }
+    
+    // 为底部快捷按钮绑定事件
+    document.addEventListener('DOMContentLoaded', function() {
+      // 为底部快捷按钮绑定事件
+      const quickBtns = document.querySelectorAll('.quick-btn');
+      quickBtns.forEach(btn => {
+        const text = btn.querySelector('.quick-btn-text').textContent;
+        btn.addEventListener('click', function() {
+          if (text === '联系') {
+            openContactModal();
+          } else if (text === '上报异常') {
+            openExceptionModal();
+          } else if (text === '全部任务') {
+            openRunCenterModal();
+          } else if (text === '订单详情') {
+            openOrderDetailModal();
+          }
+        });
+      });
+      
+      // 为场景1主按钮绑定事件（开始导航 → 切换到场景2）
+      const scene1Btn = document.querySelector('#scene1 .action-button');
+      if (scene1Btn) {
+        scene1Btn.addEventListener('click', handleScene1MainBtn);
+      }
+      
+      // 为场景2主按钮绑定事件（我已到店 → 切换到场景3）
+      const scene2Btn = document.querySelector('#scene2 .action-button');
+      if (scene2Btn) {
+        scene2Btn.addEventListener('click', handleScene2MainBtn);
+      }
+      
+      // 为场景3主按钮绑定事件（我已取货 → 切换到场景4）
+      const scene3Btn = document.querySelector('#scene3 .action-button');
+      if (scene3Btn) {
+        scene3Btn.addEventListener('click', handleScene3MainBtn);
+      }
+      
+      // 为场景4主按钮绑定事件（我已送达 → 切换到场景5）
+      const scene4Btn = document.querySelector('#scene4 .action-button');
+      if (scene4Btn) {
+        scene4Btn.addEventListener('click', handleScene4MainBtn);
+      }
+      
+      // 为场景5主按钮绑定事件（拍照送达 → 打开拍照页面）
+      const scene5Btn = document.querySelector('#scene5 .action-button');
+      if (scene5Btn) {
+        scene5Btn.addEventListener('click', handleScene5MainBtn);
+      }
+      
+      // 为场景3中的"拍照取货"链接绑定事件
+      const pickupLink = document.querySelector('#scene3 .pickup-link');
+      if (pickupLink) {
+        pickupLink.addEventListener('click', function(e) {
+          e.preventDefault();
+          openCameraPickup();
+        });
+      }
+      
+      // 为场景6的派单演示按钮绑定全局触发事件
+      const dispatchDemoBtn = document.querySelector('#scene6 .dispatch-demo-btn');
+      if (dispatchDemoBtn) {
+        dispatchDemoBtn.addEventListener('click', function() {
+          triggerDispatchNotification();
+        });
+      }
+    });
+    
+    // ========== 场景流转核心逻辑 ==========
+    // 显示卡片顶部通知条（用于场景6手动触发）
+    function showCardNotification() {
+      const notif = document.getElementById('cardNotification');
+      if (notif) {
+        notif.style.display = 'flex';
+        setTimeout(() => {
+          notif.classList.add('show');
+        }, 10);
+      }
+    }
+    
+    // 隐藏卡片顶部通知条
+    function hideCardNotification() {
+      const notif = document.getElementById('cardNotification');
+      if (notif) {
+        notif.classList.remove('show');
+        setTimeout(() => {
+          notif.style.display = 'none';
+        }, 300);
+      }
+    }
+  </script>
+  
+  <!-- 二级页面模态框 -->
+  
+  <!-- 联系弹窗 -->
+  <div class="modal-overlay" id="contactModal" onclick="if(event.target === this) closeContactModal()">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div class="modal-title">联系</div>
+        <div class="modal-close" onclick="closeContactModal()">
+          <span class="material-icons">close</span>
+        </div>
+      </div>
+      <div class="modal-body">
+        <ul class="contact-list">
+          <li class="contact-item" onclick="alert('正在拨打顾客虚拟号...')">
+            <div class="contact-icon customer">
+              <span class="material-icons" style="color: #2196F3;">person</span>
+            </div>
+            <div class="contact-info">
+              <div class="contact-name">顾客（虚拟号）</div>
+              <div class="contact-desc">隐私保护，双方均显示虚拟号码</div>
+            </div>
+            <div class="contact-action">拨打</div>
+          </li>
+          <li class="contact-item" onclick="alert('正在拨打商家电话...')">
+            <div class="contact-icon merchant">
+              <span class="material-icons" style="color: #FF6B00;">store</span>
+            </div>
+            <div class="contact-info">
+              <div class="contact-name">德聚轩·北京烤鸭</div>
+              <div class="contact-desc">商家联系电话</div>
+            </div>
+            <div class="contact-action">拨打</div>
+          </li>
+        </ul>
+        <div class="privacy-hint">
+          <span class="material-icons">lock</span>
+          <span>为保护隐私，通话双方均使用虚拟号码，真实号码不会泄露</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- 异常列表页 -->
+  <div class="modal-overlay" id="exceptionModal" onclick="if(event.target === this) closeExceptionModal()">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div class="modal-title">上报异常</div>
+        <div class="modal-close" onclick="closeExceptionModal()">
+          <span class="material-icons">close</span>
+        </div>
+      </div>
+      <div class="modal-body">
+        <ul class="exception-list">
+          <li class="exception-item" onclick="alert('进入商户出货慢报备流程...')">
+            <div class="exception-title">商户出货慢</div>
+            <div class="exception-desc">商家出餐延迟，影响配送时效</div>
+          </li>
+          <li class="exception-item" onclick="alert('进入联系不上顾客报备流程...')">
+            <div class="exception-title">联系不上顾客</div>
+            <div class="exception-desc">多次拨打虚拟号无人接听</div>
+          </li>
+          <li class="exception-item" onclick="alert('进入地址错误报备流程...')">
+            <div class="exception-title">地址错误/找不到位置</div>
+            <div class="exception-desc">顾客填写地址不准确或无法找到</div>
+          </li>
+          <li class="exception-item" onclick="alert('进入顾客修改地址报备流程...')">
+            <div class="exception-title">顾客修改地址</div>
+            <div class="exception-desc">配送过程中顾客更改收货地址</div>
+          </li>
+          <li class="exception-item" onclick="alert('进入货品异常报备流程...')">
+            <div class="exception-title">货品异常（洒漏/破损）</div>
+            <div class="exception-desc">取货时发现商品损坏或包装不完整</div>
+          </li>
+          <li class="exception-item" onclick="alert('进入其他异常报备流程...')">
+            <div class="exception-title">其他异常</div>
+            <div class="exception-desc">上述情况外的其他问题</div>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  
+  <!-- 跑单中心 -->
+  <div class="modal-overlay" id="runCenterModal" onclick="if(event.target === this) closeRunCenterModal()">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div class="modal-title">跑单中心</div>
+        <div class="modal-close" onclick="closeRunCenterModal()">
+          <span class="material-icons">close</span>
+        </div>
+      </div>
+      <div class="modal-body" style="padding: 40px 20px; text-align: center;">
+        <div class="material-icons" style="font-size: 48px; color: #FF6B00; margin-bottom: 16px;">list_alt</div>
+        <div style="font-size: 16px; color: #333; margin-bottom: 8px;">即将跳转至跑单中心概览页</div>
+        <div style="font-size: 14px; color: #999;">此处展示线上真实跑单中心页面</div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- 订单详情页 -->
+  <div class="modal-overlay" id="orderDetailModal" onclick="if(event.target === this) closeOrderDetailModal()">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div class="modal-title">订单详情</div>
+        <div class="modal-close" onclick="closeOrderDetailModal()">
+          <span class="material-icons">close</span>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div class="order-detail-section">
+          <div class="section-title">商家信息</div>
+          <div class="detail-row">
+            <span class="detail-label">商家名称</span>
+            <span class="detail-value">德聚轩·北京烤鸭（小营珠宝城1店）</span>
+          </div>
+          <div class="detail-row">
+            <span class="detail-label">商家地址</span>
+            <span class="detail-value">小营珠宝城地下一层美食城</span>
+          </div>
+          <div class="detail-row">
+            <span class="detail-label">出餐时间</span>
+            <span class="detail-value" style="color: #FF6B00;">预计12:30</span>
+          </div>
+        </div>
+        
+        <div class="order-detail-section">
+          <div class="section-title">顾客信息</div>
+          <div class="detail-row">
+            <span class="detail-label">收货人</span>
+            <span class="detail-value">张先生（虚拟号）</span>
+          </div>
+          <div class="detail-row">
+            <span class="detail-label">收货地址</span>
+            <span class="detail-value">惠新东街乙8号楼4单元601</span>
+          </div>
+          <div class="detail-row">
+            <span class="detail-label">期望送达</span>
+            <span class="detail-value">13:30前</span>
+          </div>
+          <div class="privacy-hint">
+            <span class="material-icons">lock</span>
+            <span>为保护隐私，双方联系方式均已脱敏处理</span>
+          </div>
+        </div>
+        
+        <div class="order-detail-section">
+          <div class="section-title">物品清单</div>
+          <div class="detail-row">
+            <span class="detail-label">北京烤鸭（半只）</span>
+            <span class="detail-value">x1</span>
+          </div>
+          <div class="detail-row">
+            <span class="detail-label">荷叶饼</span>
+            <span class="detail-value">x10</span>
+          </div>
+          <div class="detail-row">
+            <span class="detail-label">甜面酱</span>
+            <span class="detail-value">x2</span>
+          </div>
+        </div>
+        
+        <div class="order-detail-section">
+          <div class="section-title">备注信息</div>
+          <div class="detail-row">
+            <span class="detail-value" style="color: #FF6B00;">不要打电话，放在门口即可。</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- 拍照取货页面 -->
+  <div class="camera-page" id="cameraPickupPage">
+    <div class="status-bar">
+      <div class="status-left">
+        <span class="status-time">12:15</span>
+      </div>
+      <div class="status-right">
+        <span class="material-icons" style="font-size: 16px;">signal_cellular_4_bar</span>
+        <span class="material-icons" style="font-size: 16px;">battery_full</span>
+      </div>
+    </div>
+    <div class="camera-viewfinder"></div>
+    <div class="camera-top-actions">
+      <div class="camera-action-btn" onclick="closeCameraPage()">
+        <span class="material-icons">close</span>
+      </div>
+      <div class="camera-action-btn">
+        <span class="material-icons">flash_on</span>
+      </div>
+      <div class="camera-action-btn">
+        <span class="material-icons">flip_camera_ios</span>
+      </div>
+    </div>
+    <div class="camera-bottom-area">
+      <div class="camera-title">拍完整的货品照片</div>
+      <div class="camera-desc">展示货品完整无撒漏</div>
+      <div class="camera-required-card">
+        <div class="required-badge">必拍</div>
+        <div class="required-info">
+          <div class="required-count">1/1</div>
+          <div class="required-label">商品照片</div>
+        </div>
+        <div class="required-example">📦</div>
+      </div>
+      <div class="camera-controls">
+        <div class="camera-placeholder"></div>
+        <div class="camera-shutter" onclick="takePhoto()"></div>
+        <div class="camera-confirm" onclick="confirmPhoto('pickup')">
+          <span class="material-icons">check</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- 拍照送达页面 -->
+  <div class="camera-page" id="cameraDeliveryPage">
+    <div class="status-bar">
+      <div class="status-left">
+        <span class="status-time">12:30</span>
+      </div>
+      <div class="status-right">
+        <span class="material-icons" style="font-size: 16px;">signal_cellular_4_bar</span>
+        <span class="material-icons" style="font-size: 16px;">battery_full</span>
+      </div>
+    </div>
+    <div class="camera-viewfinder"></div>
+    <div class="camera-top-actions">
+      <div class="camera-action-btn" onclick="closeCameraPage()">
+        <span class="material-icons">close</span>
+      </div>
+      <div class="camera-action-btn">
+        <span class="material-icons">flash_on</span>
+      </div>
+      <div class="camera-action-btn">
+        <span class="material-icons">flip_camera_ios</span>
+      </div>
+    </div>
+    <div class="camera-bottom-area">
+      <div class="camera-title">拍完整的送达照片</div>
+      <div class="camera-desc">展示货品已送达指定位置</div>
+      <div class="camera-required-card">
+        <div class="required-badge">必拍</div>
+        <div class="required-info">
+          <div class="required-count">1/1</div>
+          <div class="required-label">送达照片</div>
+        </div>
+        <div class="required-example">🏠</div>
+      </div>
+      <div class="camera-controls">
+        <div class="camera-placeholder"></div>
+        <div class="camera-shutter" onclick="takePhoto()"></div>
+        <div class="camera-confirm" onclick="confirmPhoto('delivery')">
+          <span class="material-icons">check</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+</body>
+</html>
+    <!-- 场景切换器 -->
+    <div class="scene-switcher">
+      <button class="scene-btn active" onclick="App.switchScene('scene1')">场景1: 去取货</button>
+      <button class="scene-btn" onclick="App.switchScene('scene2')">场景2: 到店</button>
+      <button class="scene-btn" onclick="App.switchScene('scene3')">场景3: 取货</button>
+      <button class="scene-btn" onclick="App.switchScene('scene4')">场景4: 送货中</button>
+      <button class="scene-btn" onclick="App.switchScene('scene5')">场景5: 送达</button>
+    </div>
+<!-- 联系弹窗 -->
+  <div class="modal-overlay" id="contactModal" onclick="if(event.target === this) closeContactModal()">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div class="modal-title">联系</div>
+        <div class="modal-close" onclick="closeContactModal()">
+          <span class="material-icons">close</span>
+        </div>
+      </div>
+      <div class="modal-body">
+        <ul class="contact-list">
+          <li class="contact-item" onclick="alert('正在拨打顾客虚拟号...')">
+            <div class="contact-icon customer">
+              <span class="material-icons" style="color: #2196F3;">person</span>
+            </div>
+            <div class="contact-info">
+              <div class="contact-name">顾客（虚拟号）</div>
+              <div class="contact-desc">隐私保护，双方均显示虚拟号码</div>
+            </div>
+            <div class="contact-action">拨打</div>
+          </li>
+          <li class="contact-item" onclick="alert('正在拨打商家电话...')">
+            <div class="contact-icon merchant">
+              <span class="material-icons" style="color: #FF6B00;">store</span>
+            </div>
+            <div class="contact-info">
+              <div class="contact-name">德聚轩·北京烤鸭</div>
+              <div class="contact-desc">商家联系电话</div>
+            </div>
+            <div class="contact-action">拨打</div>
+          </li>
+        </ul>
+        <div class="privacy-hint">
+          <span class="material-icons">lock</span>
+          <span>为保护隐私，通话双方均使用虚拟号码，真实号码不会泄露</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- 异常列表页 -->
+  <div class="modal-overlay" id="exceptionModal" onclick="if(event.target === this) closeExceptionModal()">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div class="modal-title">上报异常</div>
+        <div class="modal-close" onclick="closeExceptionModal()">
+          <span class="material-icons">close</span>
+        </div>
+      </div>
+      <div class="modal-body">
+        <ul class="exception-list">
+          <li class="exception-item" onclick="alert('进入商户出货慢报备流程...')">
+            <div class="exception-title">商户出货慢</div>
+            <div class="exception-desc">商家出餐延迟，影响配送时效</div>
+          </li>
+          <li class="exception-item" onclick="alert('进入联系不上顾客报备流程...')">
+            <div class="exception-title">联系不上顾客</div>
+            <div class="exception-desc">多次拨打虚拟号无人接听</div>
+          </li>
+          <li class="exception-item" onclick="alert('进入地址错误报备流程...')">
+            <div class="exception-title">地址错误/找不到位置</div>
+            <div class="exception-desc">顾客填写地址不准确或无法找到</div>
+          </li>
+          <li class="exception-item" onclick="alert('进入顾客修改地址报备流程...')">
+            <div class="exception-title">顾客修改地址</div>
+            <div class="exception-desc">配送过程中顾客更改收货地址</div>
+          </li>
+          <li class="exception-item" onclick="alert('进入货品异常报备流程...')">
+            <div class="exception-title">货品异常（洒漏/破损）</div>
+            <div class="exception-desc">取货时发现商品损坏或包装不完整</div>
+          </li>
+          <li class="exception-item" onclick="alert('进入其他异常报备流程...')">
+            <div class="exception-title">其他异常</div>
+            <div class="exception-desc">上述情况外的其他问题</div>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  
+  <!-- 跑单中心 -->
+  <div class="modal-overlay" id="runCenterModal" onclick="if(event.target === this) closeRunCenterModal()">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div class="modal-title">跑单中心</div>
+        <div class="modal-close" onclick="closeRunCenterModal()">
+          <span class="material-icons">close</span>
+        </div>
+      </div>
+      <div class="modal-body" style="padding: 40px 20px; text-align: center;">
+        <div class="material-icons" style="font-size: 48px; color: #FF6B00; margin-bottom: 16px;">list_alt</div>
+        <div style="font-size: 16px; color: #333; margin-bottom: 8px;">即将跳转至跑单中心概览页</div>
+        <div style="font-size: 14px; color: #999;">此处展示线上真实跑单中心页面</div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- 订单详情页 -->
+  <div class="modal-overlay" id="orderDetailModal" onclick="if(event.target === this) closeOrderDetailModal()">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div class="modal-title">订单详情</div>
+        <div class="modal-close" onclick="closeOrderDetailModal()">
+          <span class="material-icons">close</span>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div class="order-detail-section">
+          <div class="section-title">商家信息</div>
+          <div class="detail-row">
+            <span class="detail-label">商家名称</span>
+            <span class="detail-value">德聚轩·北京烤鸭（小营珠宝城1店）</span>
+          </div>
+          <div class="detail-row">
+            <span class="detail-label">商家地址</span>
+            <span class="detail-value">小营珠宝城地下一层美食城</span>
+          </div>
+          <div class="detail-row">
+            <span class="detail-label">出餐时间</span>
+            <span class="detail-value" style="color: #FF6B00;">预计12:30</span>
+          </div>
+        </div>
+        
+        <div class="order-detail-section">
+          <div class="section-title">顾客信息</div>
+          <div class="detail-row">
+            <span class="detail-label">收货人</span>
+            <span class="detail-value">张先生（虚拟号）</span>
+          </div>
+          <div class="detail-row">
+            <span class="detail-label">收货地址</span>
+            <span class="detail-value">惠新东街乙8号楼4单元601</span>
+          </div>
+          <div class="detail-row">
+            <span class="detail-label">期望送达</span>
+            <span class="detail-value">13:30前</span>
+          </div>
+          <div class="privacy-hint">
+            <span class="material-icons">lock</span>
+            <span>为保护隐私，双方联系方式均已脱敏处理</span>
+          </div>
+        </div>
+        
+        <div class="order-detail-section">
+          <div class="section-title">物品清单</div>
+          <div class="detail-row">
+            <span class="detail-label">北京烤鸭（半只）</span>
+            <span class="detail-value">x1</span>
+          </div>
+          <div class="detail-row">
+            <span class="detail-label">荷叶饼</span>
+            <span class="detail-value">x10</span>
+          </div>
+          <div class="detail-row">
+            <span class="detail-label">甜面酱</span>
+            <span class="detail-value">x2</span>
+          </div>
+        </div>
+        
+        <div class="order-detail-section">
+          <div class="section-title">备注信息</div>
+          <div class="detail-row">
+            <span class="detail-value" style="color: #FF6B00;">不要打电话，放在门口即可。</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  
+<!-- 拍照取货页面 -->
+  <div class="camera-page" id="cameraPickupPage">
+    <div class="status-bar">
+      <div class="status-left">
+        <span class="status-time">12:15</span>
+      </div>
+      <div class="status-right">
+        <span class="material-icons" style="font-size: 16px;">signal_cellular_4_bar</span>
+        <span class="material-icons" style="font-size: 16px;">battery_full</span>
+      </div>
+    </div>
+    <div class="camera-viewfinder"></div>
+    <div class="camera-top-actions">
+      <div class="camera-action-btn" onclick="closeCameraPage()">
+        <span class="material-icons">close</span>
+      </div>
+      <div class="camera-action-btn">
+        <span class="material-icons">flash_on</span>
+      </div>
+      <div class="camera-action-btn">
+        <span class="material-icons">flip_camera_ios</span>
+      </div>
+    </div>
+    <div class="camera-bottom-area">
+      <div class="camera-title">拍完整的货品照片</div>
+      <div class="camera-desc">展示货品完整无撒漏</div>
+      <div class="camera-required-card">
+        <div class="required-badge">必拍</div>
+        <div class="required-info">
+          <div class="required-count">1/1</div>
+          <div class="required-label">商品照片</div>
+        </div>
+        <div class="required-example">📦</div>
+      </div>
+      <div class="camera-controls">
+        <div class="camera-placeholder"></div>
+        <div class="camera-shutter" onclick="takePhoto()"></div>
+        <div class="camera-confirm" onclick="confirmPhoto('pickup')">
+          <span class="material-icons">check</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- 拍照送达页面 -->
+  <div class="camera-page" id="cameraDeliveryPage">
+    <div class="status-bar">
+      <div class="status-left">
+        <span class="status-time">12:30</span>
+      </div>
+      <div class="status-right">
+        <span class="material-icons" style="font-size: 16px;">signal_cellular_4_bar</span>
+        <span class="material-icons" style="font-size: 16px;">battery_full</span>
+      </div>
+    </div>
+    <div class="camera-viewfinder"></div>
+    <div class="camera-top-actions">
+      <div class="camera-action-btn" onclick="closeCameraPage()">
+        <span class="material-icons">close</span>
+      </div>
+      <div class="camera-action-btn">
+        <span class="material-icons">flash_on</span>
+      </div>
+      <div class="camera-action-btn">
+        <span class="material-icons">flip_camera_ios</span>
+      </div>
+    </div>
+    <div class="camera-bottom-area">
+      <div class="camera-title">拍完整的送达照片</div>
+      <div class="camera-desc">展示货品已送达指定位置</div>
+      <div class="camera-required-card">
+        <div class="required-badge">必拍</div>
+        <div class="required-info">
+          <div class="required-count">1/1</div>
+          <div class="required-label">送达照片</div>
+        </div>
+        <div class="required-example">🏠</div>
+      </div>
+      <div class="camera-controls">
+        <div class="camera-placeholder"></div>
+        <div class="camera-shutter" onclick="takePhoto()"></div>
+        <div class="camera-confirm" onclick="confirmPhoto('delivery')">
+          <span class="material-icons">check</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+</body>
+</html>
+
+
+  <script>
+    // ========== 应用核心逻辑（v14模块化架构）==========
+    const App = {
+      currentScene: 'scene1',
+      isRecording: false,
+      
+      // 初始化
+      init() {
+        this.log('应用初始化完成');
+        this.updateMapStyle();
+      },
+      
+      // 日志记录
+      log(message) {
+        console.log('[v15]', message);
+      },
+      
+      // 场景切换
+      switchScene(sceneId) {
+        this.log(`切换场景: ${this.currentScene} → ${sceneId}`);
+        
+        // 隐藏所有场景
+        document.querySelectorAll('.scene').forEach(el => el.classList.remove('active'));
+        
+        // 显示目标场景
+        const targetScene = document.getElementById(sceneId);
+        if (targetScene) {
+          targetScene.classList.add('active');
+          this.currentScene = sceneId;
+          
+          // 更新地图样式
+          this.updateMapStyle();
+          
+          // 隐藏通知条
+          this.hideCardNotification();
+        }
+      },
+      
+      // 更新地图样式
+      updateMapStyle() {
+        const mapBg = document.getElementById('mapBg');
+        if (mapBg) {
+          if (this.currentScene === 'scene4') {
+            mapBg.classList.add('navigating');
+          } else {
+            mapBg.classList.remove('navigating');
+          }
+        }
+      },
+      
+      // 打开拍照页面
+      openCamera(type) {
+        this.log(`打开拍照页面: ${type}`);
+        const pageId = type === 'pickup' ? 'cameraPickupPage' : 'cameraDeliveryPage';
+        const page = document.getElementById(pageId);
+        if (page) {
+          page.classList.add('active');
+        }
+      },
+      
+      // 关闭拍照页面
+      closeCamera() {
+        this.log('关闭拍照页面');
+        document.querySelectorAll('.camera-page').forEach(page => {
+          page.classList.remove('active');
+        });
+      },
+      
+      // 拍照
+      takePhoto() {
+        this.log('拍照成功');
+        const shutter = event.target;
+        shutter.style.transform = 'scale(0.9)';
+        setTimeout(() => {
+          shutter.style.transform = 'scale(1)';
+        }, 150);
+      },
+      
+      // 确认拍照
+      confirmPhoto(type) {
+        this.closeCamera();
+        if (type === 'pickup') {
+          this.switchScene('scene4');
+        } else {
+          alert('✅ 送达照片已上传，订单完成！');
+        }
+      },
+      
+      // 触发派单（在任意场景显示卡片顶部通知条）
+      triggerDispatch() {
+        this.log('触发全局派单');
+        const notifications = document.querySelectorAll('.card-notification');
+        notifications.forEach(notif => {
+          notif.style.display = 'flex';
+        });
+        
+        // 3秒后自动隐藏
+        setTimeout(() => {
+          this.hideCardNotification();
+        }, 3000);
+      },
+      
+      // 隐藏卡片通知条
+      hideCardNotification() {
+        const notifications = document.querySelectorAll('.card-notification');
+        notifications.forEach(notif => {
+          notif.style.display = 'none';
+        });
+      },
+      
+      // 打开模态框
+      openModal(type) {
+        this.log(`打开模态框: ${type}`);
+        const modalId = type + 'Modal';
+        const modal = document.getElementById(modalId);
+        if (modal) {
+          modal.classList.add('show');
+        }
+      },
+      
+      // 关闭模态框
+      closeModal(type) {
+        this.log(`关闭模态框: ${type}`);
+        const modalId = type + 'Modal';
+        const modal = document.getElementById(modalId);
+        if (modal) {
+          modal.classList.remove('show');
+        }
+      },
+      
+      // 切换语音输入模式
+      toggleInputMode() {
+        this.log('切换输入模式');
+        const voiceArea = document.getElementById('voiceInputArea');
+        if (voiceArea) {
+          voiceArea.classList.toggle('text-mode');
+        }
+      }
+    };
+    
+    // DOM加载完成后初始化
+    document.addEventListener('DOMContentLoaded', () => {
+      App.init();
+      
+      // 为演示按钮绑定事件
+      document.querySelectorAll('.demo-dispatch-btn').forEach(btn => {
+        btn.addEventListener('click', () => App.triggerDispatch());
+      });
+      
+      // 为底部快捷按钮绑定事件
+      const quickBtns = document.querySelectorAll('.quick-btn');
+      quickBtns.forEach(btn => {
+        const text = btn.querySelector('.quick-btn-text').textContent;
+        btn.addEventListener('click', function() {
+          if (text === '联系') App.openModal('contact');
+          else if (text === '上报异常') App.openModal('exception');
+          else if (text === '全部任务') App.openModal('runCenter');
+          else if (text === '订单详情') App.openModal('orderDetail');
+        });
+      });
+      
+      // 为场景主按钮绑定事件
+      const sceneBtnMap = {
+        'scene1': 'scene2',
+        'scene2': 'scene3',
+        'scene3': 'scene4',
+        'scene4': 'scene5'
+      };
+      
+      Object.keys(sceneBtnMap).forEach(sceneId => {
+        const btn = document.querySelector(`#${sceneId} .action-button:not(.demo-dispatch-btn)`);
+        if (btn) {
+          btn.addEventListener('click', () => App.switchScene(sceneBtnMap[sceneId]));
+        }
+      });
+      
+      // 为场景5的拍照按钮绑定事件
+      const scene5Btn = document.querySelector('#scene5 .action-button');
+      if (scene5Btn) {
+        scene5Btn.addEventListener('click', () => App.openCamera('delivery'));
+      }
+      
+      // 为场景3的拍照取货链接绑定事件
+      const pickupLink = document.querySelector('#scene3 .pickup-link');
+      if (pickupLink) {
+        pickupLink.addEventListener('click', (e) => {
+          e.preventDefault();
+          App.openCamera('pickup');
+        });
+      }
+      
+      // ========== v16 增强：自动进入监听状态展示唤醒动效 ==========
+      setTimeout(() => {
+        const voiceAreas = document.querySelectorAll('.voice-input-area');
+        voiceAreas.forEach(area => {
+          area.classList.add('listening');
+        });
+        console.log('✅ 语音输入区已进入监听状态，唤醒动效已激活');
+      }, 1000);
+    });
+  </script>
+
+</body>
+</html>
